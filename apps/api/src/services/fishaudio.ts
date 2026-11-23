@@ -46,3 +46,17 @@ export async function ttsBytes(text: string, voiceId: string): Promise<Buffer> {
   );
   return Buffer.from(await res.arrayBuffer());
 }
+
+/** Confirms a voice id exists and is usable with this API key (voices cloned on fish.audio's website work too). */
+export async function getVoice(id: string): Promise<{ id: string; title: string }> {
+  const res = await fetch(`${BASE}/model/${encodeURIComponent(id)}`, { headers: auth() });
+  if (res.status === 404) throw new Error('No Fish Audio voice with that ID. Copy the ID from the voice page on fish.audio.');
+  await check(res, 'voice lookup');
+  const json = (await res.json()) as { _id: string; title?: string };
+  return { id: json._id, title: json.title ?? '' };
+}
+
+/** Fish's free API tier cannot create clones (only use them); surface a clear next step instead of the raw 403. */
+export function isCloneLimitError(err: unknown) {
+  return err instanceof Error && /model creation limit|Top up API credit/i.test(err.message);
+}

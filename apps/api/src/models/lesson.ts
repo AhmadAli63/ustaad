@@ -13,6 +13,8 @@ const teacherAvatarSchema = new Schema(
     cartesiaVoiceId: String, // legacy (pre voice-provider switch)
     voiceProvider: { type: String, enum: ['fishaudio', 'cartesia'] },
     voiceId: String,
+    /** voice created outside Ustaad (pasted ID): never deleted by Ustaad */
+    voiceExternal: { type: Boolean, default: undefined },
     avatarProvider: { type: String, enum: ['anam', 'lemonslice'] },
     anamAvatarId: String,
     consent: {

@@ -6,6 +6,8 @@ vi.mock('../src/services/fishaudio.js', () => ({
   cloneVoice: vi.fn(async () => 'fish_voice_1'),
   deleteVoice: vi.fn(async () => undefined),
   ttsBytes: vi.fn(async () => Buffer.from('mp3')),
+  getVoice: vi.fn(async (id: string) => ({ id, title: 'Sir Rana (web clone)' })),
+  isCloneLimitError: (err: unknown) => err instanceof Error && /model creation limit/i.test(err.message),
 }));
 vi.mock('../src/services/anam.js', () => ({
   createAvatar: vi.fn(async () => 'anam-avatar-uuid'),
@@ -91,6 +93,34 @@ describe('free providers: Fish Audio voice clone + Anam video avatar', () => {
     const doc = await TeacherAvatar.findOne({ teacherId: w.teacher._id }).lean();
     expect(doc!.voiceId).toBeUndefined();
     expect(doc!.anamAvatarId).toBeUndefined();
+  });
+
+  it("explains Fish's free-API clone limit, then accepts a voice ID cloned on fish.audio's website", async () => {
+    vi.mocked(cloneVoice).mockRejectedValueOnce(
+      new Error('Fish Audio clone failed (403): {"message":"API model creation limit reached (0/0). Top up API credit to raise the limit."}'),
+    );
+    const w = await makeWorld();
+    const { agent: admin } = await makeUser('admin', w.uni._id);
+    const photo = await sharp({ create: { width: 500, height: 500, channels: 3, background: '#777' } }).jpeg().toBuffer();
+    const up = await admin
+      .post(`/api/admin/teachers/${w.teacher._id}/avatar`)
+      .field('consent', 'true')
+      .field('statementVersion', CONSENT_VERSION)
+      .field('statementText', consentStatement('Rana Ajmal', true))
+      .attach('photo', photo, { filename: 'p.jpg', contentType: 'image/jpeg' })
+      .attach('voiceSample', Buffer.from('webm'), { filename: 'v.webm', contentType: 'audio/webm' });
+    expect(up.body.avatar.status).toBe('failed');
+    expect(up.body.avatar.statusReason).toMatch(/Clone the voice for free on fish.audio/);
+    expect(up.body.avatar.anamAvatarId).toBe('anam-avatar-uuid'); // the face still worked
+
+    expect((await admin.put(`/api/admin/teachers/${w.teacher._id}/avatar/voice`).send({ voiceId: 'x' })).status).toBe(400);
+    const ok = await admin.put(`/api/admin/teachers/${w.teacher._id}/avatar/voice`).send({ voiceId: 'web_voice_123456' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.avatar).toMatchObject({ status: 'ready', voiceProvider: 'fishaudio', voiceId: 'web_voice_123456', voiceExternal: true });
+
+    vi.mocked(deleteVoice).mockClear();
+    await admin.delete(`/api/admin/teachers/${w.teacher._id}/avatar`).expect(200);
+    expect(deleteVoice).not.toHaveBeenCalled(); // a pasted voice belongs to the user's Fish account
   });
 
   it('marks the avatar failed with a reason when Anam rejects the photo', async () => {

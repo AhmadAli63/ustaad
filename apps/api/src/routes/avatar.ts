@@ -13,6 +13,7 @@ import { body } from '../middleware/validate.js';
 import { Teacher, TeacherAvatar, type TeacherDoc } from '../models/index.js';
 import { createAvatar as createAnamAvatar, deleteAvatar as deleteAnamAvatar } from '../services/anam.js';
 import { cloneTeacherVoice, deleteTeacherVoice, sampleVoice } from '../services/voice.js';
+import { getVoice as getFishVoice, isCloneLimitError } from '../services/fishaudio.js';
 import { SETTING_KEYS, allowVoiceOnlyWithoutAvatar, setSetting } from '../services/settings.js';
 import { deleteFile, putFile } from '../services/storage.js';
 import { z } from 'zod';
@@ -81,6 +82,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
         cartesiaVoiceId: undefined,
         voiceProvider: undefined,
         voiceId: undefined,
+        voiceExternal: undefined,
         avatarProvider: undefined,
         anamAvatarId: undefined,
         withdrawnAt: undefined,
@@ -103,7 +105,9 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
     await Promise.allSettled([
       deleteFile(previous.photoPublicId, 'image', 'public'),
       deleteFile(previous.voiceSamplePublicId, 'video', 'private'),
-      deleteTeacherVoice(previous.voiceProvider ?? (previous.cartesiaVoiceId ? 'cartesia' : null), previous.voiceId ?? previous.cartesiaVoiceId),
+      previous.voiceExternal
+        ? Promise.resolve()
+        : deleteTeacherVoice(previous.voiceProvider ?? (previous.cartesiaVoiceId ? 'cartesia' : null), previous.voiceId ?? previous.cartesiaVoiceId),
       previous.anamAvatarId ? deleteAnamAvatar(previous.anamAvatarId) : Promise.resolve(),
     ]);
   }
@@ -119,7 +123,13 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
   } catch (err) {
     logger.error({ err }, 'Voice clone failed');
     status = 'failed';
-    notes.push(err instanceof Error ? err.message : 'Voice cloning failed');
+    notes.push(
+      isCloneLimitError(err)
+        ? "Fish Audio's free API can't create voice clones. Clone the voice for free on fish.audio (website), then paste its voice ID under “Use an existing voice”."
+        : err instanceof Error
+          ? err.message
+          : 'Voice cloning failed',
+    );
   }
   const video = avatarProvider();
   if (video === 'anam') {
@@ -144,14 +154,14 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
 export async function withdrawAvatar(teacherId: Types.ObjectId) {
   const a = await TeacherAvatar.findOne({ teacherId }).lean();
   if (!a) throw notFound('Avatar');
-  await deleteTeacherVoice(a.voiceProvider ?? (a.cartesiaVoiceId ? 'cartesia' : null), a.voiceId ?? a.cartesiaVoiceId);
+  if (!a.voiceExternal) await deleteTeacherVoice(a.voiceProvider ?? (a.cartesiaVoiceId ? 'cartesia' : null), a.voiceId ?? a.cartesiaVoiceId);
   if (a.anamAvatarId) await deleteAnamAvatar(a.anamAvatarId);
   await Promise.all([deleteFile(a.photoPublicId, 'image', 'public'), deleteFile(a.voiceSamplePublicId, 'video', 'private')]);
   await TeacherAvatar.updateOne(
     { teacherId },
     {
       $set: { status: 'withdrawn', withdrawnAt: new Date(), 'consent.given': false },
-      $unset: { photoUrl: 1, photoPublicId: 1, voiceSampleUrl: 1, voiceSamplePublicId: 1, cartesiaVoiceId: 1, voiceProvider: 1, voiceId: 1, avatarProvider: 1, anamAvatarId: 1 },
+      $unset: { photoUrl: 1, photoPublicId: 1, voiceSampleUrl: 1, voiceSamplePublicId: 1, cartesiaVoiceId: 1, voiceProvider: 1, voiceId: 1, voiceExternal: 1, avatarProvider: 1, anamAvatarId: 1 },
     },
   );
   await Teacher.updateOne({ _id: teacherId }, { $unset: { photoUrl: 1 } });
@@ -205,6 +215,40 @@ avatarRouter.delete('/admin/teachers/:id/avatar', requireAuth, requireRole('admi
 avatarRouter.post('/admin/teachers/:id/avatar/test-voice', aiLimiter, requireAuth, requireRole('admin'), async (req, res) => {
   const t = await teacherById(String(req.params.id));
   res.type('audio/mpeg').send(await testVoice(t._id, `${t.title ?? ''} ${t.name}`.trim()));
+});
+
+/**
+ * Attach a voice that was cloned outside Ustaad (e.g. on fish.audio's free website plan) to an existing avatar.
+ * Consent must already be on record from the photo/voice upload.
+ */
+async function attachVoice(teacherId: Types.ObjectId, voiceId: string) {
+  const a = await TeacherAvatar.findOne({ teacherId }).lean();
+  if (!a?.consent?.given || !a.photoUrl) throw badRequest('Upload the photo and voice sample with consent first');
+  if (voiceProvider() !== 'fishaudio') throw badRequest('Pasting a voice ID is supported for Fish Audio (set FISH_API_KEY)');
+  const voice = await getFishVoice(voiceId.trim());
+  // a pasted voice belongs to the user's Fish account: Ustaad never deletes it (voiceExternal)
+  const videoOk = a.avatarProvider !== 'anam' || !!a.anamAvatarId;
+  await TeacherAvatar.updateOne(
+    { teacherId },
+    {
+      voiceProvider: 'fishaudio',
+      voiceId: voice.id,
+      voiceExternal: true,
+      status: videoOk ? 'ready' : 'failed',
+      statusReason: videoOk ? `Using Fish Audio voice “${voice.title || voice.id}”` : a.statusReason,
+    },
+  );
+  return TeacherAvatar.findOne({ teacherId }).lean();
+}
+const voiceIdInput = z.object({ voiceId: z.string().trim().min(8).max(100) });
+
+avatarRouter.put('/teacher/avatar/voice', requireAuth, requireRole('teacher'), async (req, res) => {
+  const t = await teacherForUser(req.user!._id);
+  res.json({ avatar: publicAvatar(await attachVoice(t._id, body(req, voiceIdInput).voiceId)) });
+});
+avatarRouter.put('/admin/teachers/:id/avatar/voice', requireAuth, requireRole('admin'), async (req, res) => {
+  const t = await teacherById(String(req.params.id));
+  res.json({ avatar: publicAvatar(await attachVoice(t._id, body(req, voiceIdInput).voiceId)) });
 });
 
 // ---- admin setting: what happens when a teacher has no ready avatar

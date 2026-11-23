@@ -6,6 +6,7 @@ import { CONSENT_VERSION, consentStatement } from '@ustaad/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { ApiErrorView, LoadingBlock, NotConfigured } from '@/components/ui/states';
 import { useApi } from '@/hooks/use-api';
 import { api, API_URL } from '@/lib/api';
@@ -35,6 +36,8 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
+  const [pastedVoice, setPastedVoice] = useState('');
+  const [attaching, setAttaching] = useState(false);
 
   if (loading && !data) return <LoadingBlock />;
   if (error || !data) return <ApiErrorView error={error} retry={reload} />;
@@ -78,6 +81,20 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
     }
   }
 
+  async function attachVoice() {
+    setAttaching(true);
+    try {
+      await api(`${endpoint}/voice`, { method: 'PUT', body: { voiceId: pastedVoice.trim() } });
+      toast.success('Voice attached');
+      setPastedVoice('');
+      void reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAttaching(false);
+    }
+  }
+
   async function withdraw() {
     if (!window.confirm(`Withdraw permission for ${name}? This deletes the photo, voice sample and voice copy. Lessons will stop.`)) return;
     try {
@@ -107,6 +124,18 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           <p>Video: {a.avatarProvider ? `${PROVIDER_LABEL[a.avatarProvider]} avatar` : a.status === 'ready' ? 'photo only (voice lesson)' : '—'}</p>
           {a.consent?.given && <p className="text-xs text-muted">Consent {a.consent.onBehalf ? '(on behalf, by admin)' : '(by teacher)'} on {formatDate(a.consent.at)}</p>}
           {a.withdrawnAt && <p className="text-xs text-muted">Withdrawn on {formatDate(a.withdrawnAt)}</p>}
+          {data.services.voice === 'fishaudio' && a.consent?.given && a.photoUrl && (
+            <div className="flex flex-col gap-1.5 rounded-lg border border-line p-3">
+              <label htmlFor="fish-voice" className="text-xs font-medium">Use an existing voice</label>
+              <p className="text-xs text-muted">
+                Clone the voice for free at <a className="text-brand underline" href="https://fish.audio/app/" target="_blank" rel="noreferrer">fish.audio</a> using the recorded sample, then paste the voice ID from its page here.
+              </p>
+              <div className="flex gap-1.5">
+                <Input id="fish-voice" placeholder="Fish Audio voice ID" value={pastedVoice} onChange={(e) => setPastedVoice(e.target.value)} className="h-8 text-xs" />
+                <Button size="sm" disabled={attaching || pastedVoice.trim().length < 8} onClick={attachVoice}>{attaching ? '…' : 'Use'}</Button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             {a.status === 'ready' && <Button size="sm" variant="outline" onClick={testVoice}><Volume2 /> Test voice</Button>}
             {['ready', 'failed', 'processing'].includes(a.status) && <Button size="sm" variant="danger" onClick={withdraw}><Trash2 /> Withdraw</Button>}
