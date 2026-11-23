@@ -3,7 +3,7 @@ import multer from 'multer';
 import sharp from 'sharp';
 import type { Types } from 'mongoose';
 import { CONSENT_VERSION, objectId } from '@ustaad/shared';
-import { configured, env } from '../config/env.js';
+import { avatarProvider, configured, voiceProvider } from '../config/env.js';
 import { validateConsent } from '../lib/consent.js';
 import { badRequest, notConfigured, notFound } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
@@ -11,7 +11,8 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { aiLimiter } from '../middleware/rateLimit.js';
 import { body } from '../middleware/validate.js';
 import { Teacher, TeacherAvatar, type TeacherDoc } from '../models/index.js';
-import { cloneVoice, deleteVoice, ttsBytes } from '../services/cartesia.js';
+import { createAvatar as createAnamAvatar, deleteAvatar as deleteAnamAvatar } from '../services/anam.js';
+import { cloneTeacherVoice, deleteTeacherVoice, sampleVoice } from '../services/voice.js';
 import { SETTING_KEYS, allowVoiceOnlyWithoutAvatar, setSetting } from '../services/settings.js';
 import { deleteFile, putFile } from '../services/storage.js';
 import { z } from 'zod';
@@ -78,6 +79,10 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
         voiceSampleUrl: storedVoice.url,
         voiceSamplePublicId: storedVoice.publicId,
         cartesiaVoiceId: undefined,
+        voiceProvider: undefined,
+        voiceId: undefined,
+        avatarProvider: undefined,
+        anamAvatarId: undefined,
         withdrawnAt: undefined,
         consent: {
           given: true,
@@ -98,26 +103,40 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
     await Promise.allSettled([
       deleteFile(previous.photoPublicId, 'image', 'public'),
       deleteFile(previous.voiceSamplePublicId, 'video', 'private'),
-      previous.cartesiaVoiceId ? deleteVoice(previous.cartesiaVoiceId) : Promise.resolve(),
+      deleteTeacherVoice(previous.voiceProvider ?? (previous.cartesiaVoiceId ? 'cartesia' : null), previous.voiceId ?? previous.cartesiaVoiceId),
+      previous.anamAvatarId ? deleteAnamAvatar(previous.anamAvatarId) : Promise.resolve(),
     ]);
   }
 
-  // clone voice (or fall back to the default stock voice)
+  // clone the voice (Fish Audio / Cartesia) and build the video avatar (Anam); LemonSlice needs only the photo URL
   let status: 'ready' | 'failed' = 'ready';
-  let statusReason: string | undefined;
-  let cartesiaVoiceId: string | undefined;
-  if (configured().cartesia) {
-    try {
-      cartesiaVoiceId = await cloneVoice({ clip: voice.buffer, filename: voice.originalname || 'voice.webm', mimeType: voiceMime, name: `ustaad-${teacher._id}` });
-    } catch (err) {
-      logger.error({ err }, 'Voice clone failed');
-      status = 'failed';
-      statusReason = err instanceof Error ? err.message : 'Voice cloning failed';
-    }
-  } else {
-    statusReason = 'Cartesia not configured: lessons will use the default voice';
+  const notes: string[] = [];
+  const update: Record<string, unknown> = {};
+  try {
+    const cloned = await cloneTeacherVoice({ clip: voice.buffer, filename: voice.originalname || 'voice.webm', mimeType: voiceMime, name: `ustaad-${teacher._id}` });
+    if (cloned) Object.assign(update, { voiceProvider: cloned.provider, voiceId: cloned.voiceId });
+    else notes.push('No voice-clone provider configured (FISH_API_KEY or CARTESIA_API_KEY): lessons use a stock voice');
+  } catch (err) {
+    logger.error({ err }, 'Voice clone failed');
+    status = 'failed';
+    notes.push(err instanceof Error ? err.message : 'Voice cloning failed');
   }
-  await TeacherAvatar.updateOne({ teacherId: teacher._id }, { status, statusReason, cartesiaVoiceId });
+  const video = avatarProvider();
+  if (video === 'anam') {
+    try {
+      update.anamAvatarId = await createAnamAvatar(photo.buffer, `${teacher.title ?? ''} ${teacher.name}`.trim());
+      update.avatarProvider = 'anam';
+    } catch (err) {
+      logger.error({ err }, 'Anam avatar creation failed');
+      status = 'failed';
+      notes.push(err instanceof Error ? err.message : 'Video avatar creation failed');
+    }
+  } else if (video === 'lemonslice') {
+    update.avatarProvider = 'lemonslice';
+  } else {
+    notes.push('No video-avatar provider configured (ANAM_API_KEY or LEMONSLICE_API_KEY): lessons are voice-only with the photo');
+  }
+  await TeacherAvatar.updateOne({ teacherId: teacher._id }, { status, statusReason: notes.join(' · ') || undefined, ...update });
   await Teacher.updateOne({ _id: teacher._id }, { photoUrl: storedPhoto.url });
   return TeacherAvatar.findOne({ teacherId: teacher._id }).lean();
 }
@@ -125,13 +144,14 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
 export async function withdrawAvatar(teacherId: Types.ObjectId) {
   const a = await TeacherAvatar.findOne({ teacherId }).lean();
   if (!a) throw notFound('Avatar');
-  if (a.cartesiaVoiceId) await deleteVoice(a.cartesiaVoiceId);
+  await deleteTeacherVoice(a.voiceProvider ?? (a.cartesiaVoiceId ? 'cartesia' : null), a.voiceId ?? a.cartesiaVoiceId);
+  if (a.anamAvatarId) await deleteAnamAvatar(a.anamAvatarId);
   await Promise.all([deleteFile(a.photoPublicId, 'image', 'public'), deleteFile(a.voiceSamplePublicId, 'video', 'private')]);
   await TeacherAvatar.updateOne(
     { teacherId },
     {
       $set: { status: 'withdrawn', withdrawnAt: new Date(), 'consent.given': false },
-      $unset: { photoUrl: 1, photoPublicId: 1, voiceSampleUrl: 1, voiceSamplePublicId: 1, cartesiaVoiceId: 1 },
+      $unset: { photoUrl: 1, photoPublicId: 1, voiceSampleUrl: 1, voiceSamplePublicId: 1, cartesiaVoiceId: 1, voiceProvider: 1, voiceId: 1, avatarProvider: 1, anamAvatarId: 1 },
     },
   );
   await Teacher.updateOne({ _id: teacherId }, { $unset: { photoUrl: 1 } });
@@ -139,14 +159,12 @@ export async function withdrawAvatar(teacherId: Types.ObjectId) {
 }
 
 async function testVoice(teacherId: Types.ObjectId, name: string) {
-  if (!configured().cartesia) throw notConfigured('cartesia');
   const a = await TeacherAvatar.findOne({ teacherId }).lean();
-  const voice = a?.cartesiaVoiceId ?? env.CARTESIA_DEFAULT_VOICE_ID;
-  if (!voice) throw badRequest('No cloned voice yet and no CARTESIA_DEFAULT_VOICE_ID set');
-  return ttsBytes(`Assalam o Alaikum. I'm the AI version of ${name}. Let's revise together.`, voice);
+  const provider = a?.voiceProvider ?? (a?.cartesiaVoiceId ? 'cartesia' : null);
+  return sampleVoice(`Assalam o Alaikum. I'm the AI version of ${name}. Let's revise together.`, provider, a?.voiceId ?? a?.cartesiaVoiceId);
 }
 
-const services = () => ({ cloudinary: configured().cloudinary, cartesia: configured().cartesia, lemonslice: configured().lemonslice });
+const services = () => ({ cloudinary: configured().cloudinary, voice: voiceProvider(), video: avatarProvider() });
 
 // ---- teacher (self)
 avatarRouter.get('/teacher/avatar', requireAuth, requireRole('teacher'), async (req, res) => {

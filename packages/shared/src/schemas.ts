@@ -116,7 +116,7 @@ export const quizAttemptInput = z.object({
 export const createLessonInput = z.object({
   offeringId: objectId,
   topic: z.string().trim().min(2).max(120),
-  minutes: z.union([z.literal(5), z.literal(10)]).optional(),
+  minutes: z.union([z.literal(3), z.literal(5), z.literal(10)]).optional(),
 });
 
 export const rejectInput = z.object({ reason: z.string().trim().min(3).max(300) });

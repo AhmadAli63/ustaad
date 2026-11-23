@@ -30,9 +30,10 @@ export function LiveLessonTab({ hub }: { hub: Hub }) {
   const router = useRouter();
   const { me } = useSession();
   const freq = useApi<{ items: { topic: string; count: number }[] }>(`/offerings/${hub.offering._id}/topic-frequency`);
-  const usage = useApi<{ minutesUsedToday: number; dailyMinutes: number }>('/lessons');
+  const usage = useApi<{ minutesUsedToday: number; dailyMinutes: number; maxMinutes: number }>('/lessons');
   const [topic, setTopic] = useState(params.get('topic') ?? '');
-  const [minutes, setMinutes] = useState<5 | 10>(10);
+  const [minutes, setMinutes] = useState<3 | 5 | 10>(3);
+  const lengths = ([3, 5, 10] as const).filter((m) => m <= (usage.data?.maxMinutes ?? 10));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -95,7 +96,7 @@ export function LiveLessonTab({ hub }: { hub: Hub }) {
           <fieldset className="flex items-center gap-2">
             <legend className="sr-only">Length</legend>
             <span className="text-sm font-medium">Length</span>
-            {([5, 10] as const).map((m) => (
+            {lengths.map((m) => (
               <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)} className={cn('rounded-lg border px-3 py-1.5 text-sm', minutes === m ? 'border-brand bg-brand text-white' : 'border-line bg-white')}>
                 {m} min
               </button>

@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import type { LessonMode } from '@ustaad/shared';
-import { configured, env } from '../config/env.js';
+import { avatarProvider, env } from '../config/env.js';
 import { conflict, tooMany } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { Lesson, TeacherAvatar, type LessonDoc } from '../models/index.js';
@@ -33,7 +33,10 @@ export async function minutesUsedToday(userId: Types.ObjectId | string) {
 export async function decideLessonMode(teacherId: Types.ObjectId | string): Promise<LessonMode> {
   const avatar = await TeacherAvatar.findOne({ teacherId }).lean();
   if (avatar?.status === 'ready') {
-    return configured().lemonslice && avatar.photoUrl ? 'avatar' : 'voice_only';
+    const video = avatarProvider();
+    if (video === 'anam' && avatar.anamAvatarId) return 'avatar';
+    if (video === 'lemonslice' && avatar.photoUrl) return 'avatar';
+    return 'voice_only';
   }
   if (await allowVoiceOnlyWithoutAvatar()) return 'voice_only';
   const why =

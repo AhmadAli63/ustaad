@@ -103,7 +103,7 @@ describe('live lessons', () => {
       mode: 'avatar',
       maxMinutes: 5,
       teacher: { name: 'Rana Ajmal', title: 'Sir' },
-      avatar: { status: 'ready', cartesiaVoiceId: 'v1' },
+      avatar: { status: 'ready', provider: null, voiceProvider: 'cartesia', voiceId: 'v1' },
       course: { title: 'Web Technologies' },
       student: { semester: 5 },
     });
@@ -163,7 +163,7 @@ describe('live lessons', () => {
     expect(voiceOnly.status).toBe(201);
     expect(voiceOnly.body.mode).toBe('voice_only');
     const ctx = await request(app).get(`/internal/lessons/${voiceOnly.body.lessonId}/context`).set(INTERNAL);
-    expect(ctx.body.avatar).toEqual({ status: 'withdrawn', photoUrl: null, cartesiaVoiceId: null });
+    expect(ctx.body.avatar).toEqual({ status: 'withdrawn', photoUrl: null, provider: null, anamAvatarId: null, voiceProvider: null, voiceId: null });
     await s.agent.post(`/api/lessons/${voiceOnly.body.lessonId}/end`).expect(200);
     await setSetting(SETTING_KEYS.allowVoiceOnly, false);
   });

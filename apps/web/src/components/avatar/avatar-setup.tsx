@@ -14,10 +14,11 @@ import { formatDate } from '@/lib/utils';
 import { VoiceRecorder } from './voice-recorder';
 
 type AvatarInfo = {
-  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; withdrawnAt?: string;
+  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; voiceId?: string; voiceProvider?: string; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string;
   consent?: { given: boolean; onBehalf: boolean; statementText: string; at: string };
 };
-type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; cartesia: boolean; lemonslice: boolean } };
+type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'fishaudio' | 'cartesia' | null; video: 'anam' | 'lemonslice' | null } };
+const PROVIDER_LABEL: Record<string, string> = { fishaudio: 'Fish Audio', cartesia: 'Cartesia', anam: 'Anam', lemonslice: 'LemonSlice' };
 
 const STATUS: Record<string, { label: string; v: 'success' | 'amber' | 'muted' | 'danger' }> = {
   ready: { label: 'Ready', v: 'success' },
@@ -102,7 +103,8 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
             // eslint-disable-next-line @next/next/no-img-element
             <img src={a.photoUrl} alt={`${name} avatar photo`} className="h-48 w-32 rounded-lg object-cover" />
           )}
-          <p>Voice: {a.cartesiaVoiceId ? 'cloned' : a.status === 'ready' ? 'default stock voice' : '—'}</p>
+          <p>Voice: {a.voiceId || a.cartesiaVoiceId ? `cloned (${PROVIDER_LABEL[a.voiceProvider ?? 'cartesia']})` : a.status === 'ready' ? 'stock voice' : '—'}</p>
+          <p>Video: {a.avatarProvider ? `${PROVIDER_LABEL[a.avatarProvider]} avatar` : a.status === 'ready' ? 'photo only (voice lesson)' : '—'}</p>
           {a.consent?.given && <p className="text-xs text-muted">Consent {a.consent.onBehalf ? '(on behalf, by admin)' : '(by teacher)'} on {formatDate(a.consent.at)}</p>}
           {a.withdrawnAt && <p className="text-xs text-muted">Withdrawn on {formatDate(a.withdrawnAt)}</p>}
           <div className="flex flex-wrap gap-2">
@@ -119,8 +121,13 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           {!data.services.cloudinary && <NotConfigured message="Not configured: add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET to .env (the avatar service needs a public photo URL)." />}
-          {!data.services.cartesia && <NotConfigured message="Cartesia is not configured (CARTESIA_API_KEY): lessons will use a default voice instead of a voice copy." />}
-          {!data.services.lemonslice && <NotConfigured message="LemonSlice is not configured (LEMONSLICE_API_KEY): lessons run voice-only with the static photo." />}
+          {!data.services.voice && <NotConfigured message="No voice-clone provider: add FISH_API_KEY (free model) or CARTESIA_API_KEY to .env. Lessons will use a stock voice." />}
+          {!data.services.video && <NotConfigured message="No video-avatar provider: add ANAM_API_KEY (free plan) or LEMONSLICE_API_KEY to .env. Lessons run voice-only with the photo." />}
+          {(data.services.voice || data.services.video) && (
+            <p className="text-xs text-muted">
+              Using {data.services.video ? `${PROVIDER_LABEL[data.services.video]} for the video avatar` : 'no video avatar'} and {data.services.voice ? `${PROVIDER_LABEL[data.services.voice]} for the voice copy` : 'a stock voice'}.
+            </p>
+          )}
 
           <section>
             <h3 className="mb-2 font-semibold text-navy">1. Photo</h3>
@@ -141,7 +148,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
                   <li>One front-facing, well-lit photo</li>
                   <li>Face and mouth clearly visible, neutral expression</li>
                   <li>Plain background, shoulders up</li>
-                  <li>JPG, PNG or WebP, up to 8 MB</li>
+                  <li>JPG, PNG or WebP, up to 8 MB (square crops work best; at least 1152 px)</li>
                 </ul>
                 <input
                   type="file"

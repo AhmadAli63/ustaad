@@ -7,7 +7,9 @@ import {
   log,
   voice,
 } from '@livekit/agents';
+import * as anam from '@livekit/agents-plugin-anam';
 import * as cartesia from '@livekit/agents-plugin-cartesia';
+import * as fishaudio from '@livekit/agents-plugin-fishaudio';
 import * as google from '@livekit/agents-plugin-google';
 import * as lemonslice from '@livekit/agents-plugin-lemonslice';
 import * as openai from '@livekit/agents-plugin-openai';
@@ -30,17 +32,48 @@ function makeLLM() {
   return new inference.LLM({ model: 'google/gemini-flash-latest' });
 }
 
-/** Fallback chain (logged): cloned voice → CARTESIA_DEFAULT_VOICE_ID → LiveKit Inference stock voice. */
+/**
+ * Fallback chain (logged): the teacher's cloned voice on its provider (Fish Audio / Cartesia)
+ * → that provider's default voice → LiveKit Inference stock voice.
+ */
 export function chooseTTS(lc: LessonContext) {
-  if (config.CARTESIA_API_KEY) {
-    const voiceId = lc.avatar.cartesiaVoiceId ?? config.CARTESIA_DEFAULT_VOICE_ID;
-    if (voiceId) {
-      log().info({ cloned: !!lc.avatar.cartesiaVoiceId }, lc.avatar.cartesiaVoiceId ? 'TTS: Cartesia cloned voice' : 'TTS: Cartesia default voice');
-      return new cartesia.TTS({ model: 'sonic-3', voice: voiceId, apiKey: config.CARTESIA_API_KEY });
-    }
-  }
-  log().info('TTS: LiveKit Inference stock voice (no Cartesia key or voice)');
+  const { voiceProvider, voiceId } = lc.avatar;
+  const fish = (id: string, cloned: boolean) => {
+    log().info(cloned ? 'TTS: Fish Audio cloned voice' : 'TTS: Fish Audio default voice');
+    return new fishaudio.TTS({ apiKey: config.FISH_API_KEY, model: config.FISH_TTS_MODEL, voiceId: id });
+  };
+  const cart = (id: string, cloned: boolean) => {
+    log().info(cloned ? 'TTS: Cartesia cloned voice' : 'TTS: Cartesia default voice');
+    return new cartesia.TTS({ model: 'sonic-3', voice: id, apiKey: config.CARTESIA_API_KEY });
+  };
+  if (voiceId && voiceProvider === 'fishaudio' && config.FISH_API_KEY) return fish(voiceId, true);
+  if (voiceId && voiceProvider === 'cartesia' && config.CARTESIA_API_KEY) return cart(voiceId, true);
+  if (config.FISH_API_KEY && config.FISH_DEFAULT_VOICE_ID) return fish(config.FISH_DEFAULT_VOICE_ID, false);
+  if (config.CARTESIA_API_KEY && config.CARTESIA_DEFAULT_VOICE_ID) return cart(config.CARTESIA_DEFAULT_VOICE_ID, false);
+  log().info('TTS: LiveKit Inference stock voice (no cloned voice available)');
   return new inference.TTS({ model: 'cartesia/sonic-3' });
+}
+
+/** Video avatar for this lesson: Anam (avatar id) or LemonSlice (photo URL); null = voice-only. */
+export function chooseAvatar(lc: LessonContext) {
+  if (lc.mode !== 'avatar') return null;
+  const a = lc.avatar;
+  if (a.provider === 'anam' && a.anamAvatarId && config.ANAM_API_KEY) {
+    return new anam.AvatarSession({
+      personaConfig: { name: [lc.teacher.title, lc.teacher.name].filter(Boolean).join(' '), avatarId: a.anamAvatarId, avatarModel: config.ANAM_AVATAR_MODEL },
+      apiKey: config.ANAM_API_KEY,
+    });
+  }
+  if (a.provider === 'lemonslice' && a.photoUrl && config.LEMONSLICE_API_KEY) {
+    return new lemonslice.AvatarSession({
+      agentImageUrl: a.photoUrl,
+      agentPrompt: 'A calm, friendly university professor teaching; natural small head movements and hand gestures.',
+      agentIdlePrompt: 'Listening attentively, slight nods.',
+      idleTimeout: config.IDLE_TIMEOUT_SECONDS,
+      apiKey: config.LEMONSLICE_API_KEY,
+    });
+  }
+  return null;
 }
 
 export default defineAgent({
@@ -48,8 +81,9 @@ export default defineAgent({
     const meta = parseJobMetadata(ctx.job.metadata);
     const lc = await fetchLessonContext(meta.lessonId);
     const maxMinutes = Math.min(lc.maxMinutes, config.LESSON_MAX_MINUTES);
-    const useAvatar = lc.mode === 'avatar' && !!config.LEMONSLICE_API_KEY && !!lc.avatar.photoUrl;
-    log().info({ lessonId: lc.lessonId, mode: useAvatar ? 'avatar' : 'voice_only', topic: lc.topic }, 'Starting lesson');
+    const avatar = chooseAvatar(lc);
+    const useAvatar = !!avatar;
+    log().info({ lessonId: lc.lessonId, mode: useAvatar ? `avatar:${lc.avatar.provider}` : 'voice_only', topic: lc.topic }, 'Starting lesson');
 
     const state: LessonState = { ending: false, quizAsked: [], quizRecorded: false };
     const transcript: { role: 'teacher' | 'student'; text: string; at: string }[] = [];
@@ -104,18 +138,11 @@ export default defineAgent({
 
     await ctx.connect();
 
-    if (useAvatar) {
-      const avatar = new lemonslice.AvatarSession({
-        agentImageUrl: lc.avatar.photoUrl!,
-        agentPrompt: 'A calm, friendly university professor teaching; natural small head movements and hand gestures.',
-        agentIdlePrompt: 'Listening attentively, slight nods.',
-        idleTimeout: config.IDLE_TIMEOUT_SECONDS,
-        apiKey: config.LEMONSLICE_API_KEY,
-      });
+    if (avatar) {
       try {
-        await avatar.start(session, ctx.room); // waits for the avatar worker to join
+        await avatar.start(session, ctx.room); // the avatar worker joins and publishes synced audio + video
       } catch (err) {
-        log().error({ err }, 'LemonSlice avatar failed; continuing voice-only');
+        log().error({ err, provider: lc.avatar.provider }, 'Avatar failed to start; continuing voice-only');
         await sendToRoom(ctx.room, STATUS_TOPIC, { mode: 'voice_only', reason: 'avatar_failed' });
       }
     }

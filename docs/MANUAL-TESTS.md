@@ -20,8 +20,9 @@ The API must be reachable from the agent (`USTAAD_API_URL`); for LiveKit Cloud-h
 | 9 | Lesson ends (or press **End lesson**) | Summary card with summary, board, quiz score and next-topic buttons; lesson listed in **My lessons** with transcript |
 | 10 | Reconnect: start a lesson, reload the page mid-lesson | Re-joins the same room; teacher still present (re-dispatched if needed) |
 | 11 | Deny the microphone | "Join with typing only" works; typed questions reach the teacher |
-| 12 | Remove `LEMONSLICE_API_KEY`, restart agent + API, start a lesson | **voice_only**: teacher photo in a circle with an audio-reactive ring; same flow |
-| 13 | Remove `CARTESIA_API_KEY` from the agent | Lesson uses a stock voice (agent log: "TTS: LiveKit Inference stock voice") |
+| 12a | With `ANAM_API_KEY` + `FISH_API_KEY` (free setup) and `LESSON_MAX_MINUTES=3`: steps 1–9 | Anam avatar from the photo, Fish Audio cloned voice; lesson wraps up within 3 minutes |
+| 12 | Remove `ANAM_API_KEY`/`LEMONSLICE_API_KEY`, restart agent + API, start a lesson | **voice_only**: teacher photo in a circle with an audio-reactive ring; same flow |
+| 13 | Remove `FISH_API_KEY`/`CARTESIA_API_KEY` from the agent | Lesson uses a stock voice (agent log: "TTS: LiveKit Inference stock voice") |
 | 14 | Admin → teacher avatar → **Withdraw** | Photo/voice/voice-copy deleted (Cartesia voice gone); student's Start lesson → "This teacher has withdrawn permission for AI lessons." |
 | 15 | Admin → Usage → tick "Allow voice-only lessons…" | Withdrawn teacher's lessons now run voice-only with a stock voice and no face |
 | 16 | Start two lessons in two tabs | Second is refused: "You already have a lesson in progress" |

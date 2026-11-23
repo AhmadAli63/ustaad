@@ -37,8 +37,8 @@ lk agent create            # first deploy, builds ./Dockerfile
 lk agent deploy            # later deploys
 ```
 Secrets (via `lk agent` secrets commands or the dashboard): `LIVEKIT_AGENT_NAME=ustaad-teacher`,
-`USTAAD_API_URL=https://<api>.onrender.com`, `INTERNAL_API_KEY` (same as the API), `LEMONSLICE_API_KEY`,
-`CARTESIA_API_KEY`, `CARTESIA_DEFAULT_VOICE_ID`, `LLM_PROVIDER`, `GOOGLE_API_KEY` or `OPENAI_API_KEY`,
+`USTAAD_API_URL=https://<api>.onrender.com`, `INTERNAL_API_KEY` (same as the API), `ANAM_API_KEY` and/or
+`LEMONSLICE_API_KEY`, `FISH_API_KEY` (`FISH_TTS_MODEL=s2.1-pro-free`) and/or `CARTESIA_API_KEY`, `LLM_PROVIDER`, `GOOGLE_API_KEY` or `OPENAI_API_KEY`,
 `AGENT_LLM_MODEL`, `AGENT_STT_MODEL`, `LESSON_MAX_MINUTES`. The API needs the same project's `LIVEKIT_URL`,
 `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
 Free Build plan: 1 deployment, 5 concurrent sessions, 1,000 agent minutes/month (Admin → Usage tracks lesson minutes).

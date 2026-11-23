@@ -76,7 +76,7 @@ lessonsRouter.get('/lessons', requireAuth, async (req, res) => {
     .sort({ createdAt: -1 })
     .limit(100)
     .lean();
-  res.json({ items, minutesUsedToday: Math.round(await minutesUsedToday(req.user!._id)), dailyMinutes: env.LESSON_DAILY_MINUTES_PER_STUDENT });
+  res.json({ items, minutesUsedToday: Math.round(await minutesUsedToday(req.user!._id)), dailyMinutes: env.LESSON_DAILY_MINUTES_PER_STUDENT, maxMinutes: env.LESSON_MAX_MINUTES });
 });
 
 lessonsRouter.get('/lessons/:id', requireAuth, async (req, res) => {

@@ -31,7 +31,14 @@ export type LessonContext = {
   topic: string;
   maxMinutes: number;
   teacher: { name: string; title: string };
-  avatar: { status: string; photoUrl: string | null; cartesiaVoiceId: string | null };
+  avatar: {
+    status: string;
+    photoUrl: string | null;
+    provider: 'anam' | 'lemonslice' | null;
+    anamAvatarId: string | null;
+    voiceProvider: 'fishaudio' | 'cartesia' | null;
+    voiceId: string | null;
+  };
   course: { code: string; title: string; topics: string[] };
   university: string;
   student: { name: string; semester: number | null; language: string };

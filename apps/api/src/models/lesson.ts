@@ -10,7 +10,11 @@ const teacherAvatarSchema = new Schema(
     photoPublicId: String,
     voiceSampleUrl: String,
     voiceSamplePublicId: String,
-    cartesiaVoiceId: String,
+    cartesiaVoiceId: String, // legacy (pre voice-provider switch)
+    voiceProvider: { type: String, enum: ['fishaudio', 'cartesia'] },
+    voiceId: String,
+    avatarProvider: { type: String, enum: ['anam', 'lemonslice'] },
+    anamAvatarId: String,
     consent: {
       given: { type: Boolean, default: false },
       givenByUserId: { type: Schema.Types.ObjectId, ref: 'User' },

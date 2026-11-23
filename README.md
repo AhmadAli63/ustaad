@@ -37,8 +37,10 @@ Everything is optional at boot. Missing keys show "Not configured: add `X` to .e
 |---|---|---|
 | [LiveKit Cloud](https://cloud.livekit.io) | Free "Build" | Live lessons + agent hosting |
 | [LiveKit CLI `lk`](https://docs.livekit.io/home/cli/) | `brew install livekit-cli`, then `lk cloud auth` | Running/deploying the agent |
-| [LemonSlice](https://lemonslice.com) | API key | Avatar video from the teacher's photo |
-| [Cartesia](https://play.cartesia.ai) | **Pro ($5/mo)**: free plan has no voice cloning | Voice clone + TTS |
+| [Anam](https://lab.anam.ai/register) | **Free** (30 min/month, 3-min sessions, non-commercial) | Video avatar from the teacher's photo (default) |
+| [Fish Audio](https://fish.audio/app/developers/get-started/) | **Free** API model `s2.1-pro-free` ($0); student credits for school emails | Voice clone + TTS (default) |
+| [LemonSlice](https://lemonslice.com) (alternative) | From $8/mo | Video avatar from the teacher's photo |
+| [Cartesia](https://play.cartesia.ai) (alternative) | Pro ($5/mo): free plan has no cloning | Voice clone + TTS |
 | [Google AI Studio](https://aistudio.google.com/apikey) **or** [OpenAI](https://platform.openai.com/api-keys) | API key | LLM + embeddings |
 | [Cloudinary](https://cloudinary.com) | Free | File storage (required in production) |
 | [MongoDB Atlas](https://www.mongodb.com/atlas) | Free M0 (prod) / Docker locally | Database + vector search |
@@ -129,8 +131,10 @@ lk agent deploy                 # later releases
 ```
 
 `USTAAD_API_URL` must be reachable from LiveKit Cloud (your Render URL, or a tunnel in development).
-Fallbacks: no LemonSlice key or no photo → voice-only lesson; no cloned voice → `CARTESIA_DEFAULT_VOICE_ID`;
-no Cartesia key → LiveKit Inference stock voice. See [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).
+Providers: video avatar = **Anam** (default, free plan) or LemonSlice; voice = **Fish Audio** (default, `s2.1-pro-free`)
+or Cartesia. Choose with `AVATAR_PROVIDER` / `VOICE_PROVIDER` (`auto` picks whichever key is set, preferring the free
+ones). Fallbacks: no video provider → voice-only lesson with the photo; no cloned voice → the provider's default voice
+→ LiveKit Inference stock voice. **Anam's free plan caps sessions at 3 minutes: set `LESSON_MAX_MINUTES=3`.** See [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).
 
 ## Workflow automation (n8n)
 

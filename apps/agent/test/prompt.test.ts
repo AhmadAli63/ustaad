@@ -10,7 +10,7 @@ const lc: LessonContext = {
   topic: 'REST APIs',
   maxMinutes: 10,
   teacher: { name: 'Rana Ajmal', title: 'Sir' },
-  avatar: { status: 'ready', photoUrl: 'https://x/p.jpg', cartesiaVoiceId: 'v1' },
+  avatar: { status: 'ready', photoUrl: 'https://x/p.jpg', provider: 'anam', anamAvatarId: 'a1', voiceProvider: 'fishaudio', voiceId: 'v1' },
   course: { code: 'CSC336', title: 'Web Technologies', topics: ['REST APIs'] },
   university: 'Demo University',
   student: { name: 'Ahmad Ali', semester: 5, language: 'en' },

@@ -34,6 +34,15 @@ const schema = z.object({
   LIVEKIT_API_SECRET: optional,
   LIVEKIT_AGENT_NAME: z.string().default('ustaad-teacher'),
   LEMONSLICE_API_KEY: optional,
+  ANAM_API_KEY: optional,
+  ANAM_AVATAR_MODEL: z.string().default('cara-4.1-express'),
+  /** anam | lemonslice | auto (auto prefers Anam, then LemonSlice) */
+  AVATAR_PROVIDER: z.enum(['auto', 'anam', 'lemonslice']).default('auto'),
+  FISH_API_KEY: optional,
+  FISH_TTS_MODEL: z.string().default('s2.1-pro-free'),
+  FISH_DEFAULT_VOICE_ID: optional,
+  /** fishaudio | cartesia | auto (auto prefers Fish Audio, then Cartesia) */
+  VOICE_PROVIDER: z.enum(['auto', 'fishaudio', 'cartesia']).default('auto'),
   CARTESIA_API_KEY: optional,
   CARTESIA_DEFAULT_VOICE_ID: optional,
   CARTESIA_VERSION: z.string().default('2026-08-14'),
@@ -80,7 +89,9 @@ export function configured() {
     cloudinary: Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET),
     livekit: Boolean(env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET),
     lemonslice: Boolean(env.LEMONSLICE_API_KEY),
+    anam: Boolean(env.ANAM_API_KEY),
     cartesia: Boolean(env.CARTESIA_API_KEY),
+    fishaudio: Boolean(env.FISH_API_KEY),
     n8n: Boolean(env.N8N_BASE_URL),
     youtube: Boolean(env.YOUTUBE_API_KEY),
     email: Boolean(env.RESEND_API_KEY),
@@ -96,9 +107,30 @@ export const ENV_HINT: Record<ServiceName, string> = {
   cloudinary: 'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET',
   livekit: 'LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET',
   lemonslice: 'LEMONSLICE_API_KEY',
+  anam: 'ANAM_API_KEY',
   cartesia: 'CARTESIA_API_KEY',
+  fishaudio: 'FISH_API_KEY',
   n8n: 'N8N_BASE_URL',
   youtube: 'YOUTUBE_API_KEY',
   email: 'RESEND_API_KEY',
   googleOAuth: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET',
 };
+
+export type VoiceProvider = 'fishaudio' | 'cartesia';
+export type AvatarProvider = 'anam' | 'lemonslice';
+
+/** Voice-clone provider in use (null = none configured → stock voice). */
+export function voiceProvider(): VoiceProvider | null {
+  const c = configured();
+  if (env.VOICE_PROVIDER === 'fishaudio') return c.fishaudio ? 'fishaudio' : null;
+  if (env.VOICE_PROVIDER === 'cartesia') return c.cartesia ? 'cartesia' : null;
+  return c.fishaudio ? 'fishaudio' : c.cartesia ? 'cartesia' : null;
+}
+
+/** Talking-avatar video provider in use (null = voice-only lessons). */
+export function avatarProvider(): AvatarProvider | null {
+  const c = configured();
+  if (env.AVATAR_PROVIDER === 'anam') return c.anam ? 'anam' : null;
+  if (env.AVATAR_PROVIDER === 'lemonslice') return c.lemonslice ? 'lemonslice' : null;
+  return c.anam ? 'anam' : c.lemonslice ? 'lemonslice' : null;
+}
