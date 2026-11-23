@@ -1,0 +1,9 @@
+packages:
+  - apps/web
+  - apps/api
+  - packages/*
+# apps/agent is intentionally NOT a workspace member: it deploys on its own via `lk agent create`.
+onlyBuiltDependencies:
+  - sharp
+  - esbuild
+  - mongodb-memory-server

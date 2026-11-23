@@ -1,0 +1,31 @@
+{
+  "name": "ustaad",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @ustaad/api --filter @ustaad/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck && npm --prefix apps/agent run typecheck",
+    "lint": "pnpm -r lint && npm --prefix apps/agent run lint",
+    "test": "pnpm -r test && npm --prefix apps/agent test",
+    "format": "prettier --write .",
+    "setup:indexes": "tsx --env-file-if-exists=.env scripts/setup-indexes.ts",
+    "seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
+    "predev": "pnpm --filter @ustaad/shared build",
+    "agent:install": "npm --prefix apps/agent install",
+    "agent:dev": "npm --prefix apps/agent run dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.15.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "tsx": "^4.23.15"
+  }
+}

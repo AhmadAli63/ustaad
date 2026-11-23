@@ -1,0 +1,80 @@
+# Ustaad build progress
+
+Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continues from the first unticked item.
+
+## Phase 0: Scaffold
+- [ ] pnpm monorepo (apps/web, apps/api, apps/agent [standalone], packages/shared)
+- [ ] ESLint + Prettier + Vitest
+- [ ] `.env.example`, `.gitignore`
+- [ ] docker-compose (atlas-local + n8n)
+- [ ] `scripts/setup-indexes.ts`
+- [ ] API health endpoint (db, vector index, per-service configured flags)
+- [ ] Next.js web app boots on :3000
+- [ ] Agent package skeleton (builds on its own)
+- [ ] README skeleton
+- [ ] Quality gate + commit
+
+## Phase 1: Auth, hierarchy, onboarding, materials
+- [ ] Mongoose models (all of Section 4)
+- [ ] Auth: signup + 6-digit verify + login/logout/me, JWT httpOnly cookie, bcrypt
+- [ ] Optional Google OAuth
+- [ ] Role guards + internal-key guard
+- [ ] Hierarchy routes (universities/departments/degrees/courses/offerings)
+- [ ] Admin CRUD
+- [ ] Onboarding + profile routes
+- [ ] Materials upload (Cloudinary, graceful when unconfigured) + list + signed file URL
+- [ ] Moderation queue approve/reject
+- [ ] Seed script
+- [ ] Web: auth pages, onboarding stepper, dashboard shell, course hub + Materials tab, upload page, moderation page, admin page
+- [ ] API tests (auth flow, role guards, internal key, upload validation)
+- [ ] Quality gate + commit
+
+## Phase 2: Ingestion + semantic search (50% milestone)
+- [ ] Embeddings service (AI SDK embedMany, batching, retry)
+- [ ] Text extraction (PDF/unpdf, OCR via vision LLM, DOCX/mammoth, PPTX/jszip, images/sharp, txt/md)
+- [ ] Classification + splitting (questions / heading-aware chunks)
+- [ ] Duplicate check, pending_review/auto-approve, notify moderators
+- [ ] Vector + text indexes (setup-indexes)
+- [ ] Hybrid search with RRF + intent parser
+- [ ] Similar questions + topic frequency
+- [ ] Search UI + Exam Prep chart
+- [ ] Unit tests (RRF, intent parser, chunker)
+- [ ] docs/DEMO-50.md
+- [ ] Quality gate + commit
+
+## Phase 3: AI tutor
+- [ ] Threads + messages models/routes
+- [ ] Streaming chat endpoint with tools (searchMaterial, getTopicFrequency, createQuiz)
+- [ ] Mode prompts + citations
+- [ ] Daily limit
+- [ ] Tutor UI with citation chips + inline quiz + QuizAttempt save
+- [ ] Quality gate + commit
+
+## Phase 4: AI Teacher live lessons
+- [ ] Avatar setup API (photo via sharp, voice to Cartesia clone, consent v1, test voice, withdraw)
+- [ ] Avatar setup UI (teacher + admin), MediaRecorder voice capture
+- [ ] Lesson start API (quota, enrollment, avatar status, token + RoomAgentDispatch), end, list, safety job
+- [ ] Internal lesson context + events + search routes
+- [ ] Agent: session, tools, prompt, data topics, timers, fallbacks
+- [ ] Lesson page + My lessons
+- [ ] Tests (lesson creation, token dispatch decode, withdraw, prompt builder, metadata parsing, consent validation)
+- [ ] docs/MANUAL-TESTS.md
+- [ ] Quality gate + commit
+
+## Phase 5: Automation, plans, resources, reports
+- [ ] n8n workflow JSON (ingest, plan, nightly, weekly-report) + import verification
+- [ ] node-cron fallback scheduler
+- [ ] Plan allocation (deterministic, tested) + LLM content + replan sweep
+- [ ] Resource discovery (YouTube) + ranking formula (tested)
+- [ ] Weekly report (email/console + notification)
+- [ ] Notifications routes/UI
+- [ ] /plan page, Resources tab, WorkflowRun admin table
+- [ ] Quality gate + commit
+
+## Phase 6: Polish, tests, deploy
+- [ ] Empty/loading/error states, rate limits
+- [ ] Playwright smoke test
+- [ ] docs/DEMO.md, docs/ARCHITECTURE.md (Mermaid)
+- [ ] Deploy guides + production cookie/CORS
+- [ ] Final README pass
+- [ ] Quality gate + commit

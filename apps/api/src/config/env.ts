@@ -1,0 +1,104 @@
+import { z } from 'zod';
+
+const optional = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() !== '' ? v.trim() : undefined));
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().default(4000),
+  WEB_URL: z.string().default('http://localhost:3000'),
+  API_URL: z.string().default('http://localhost:4000'),
+  INTERNAL_API_KEY: z.string().default('change-me-long-random'),
+  JWT_SECRET: z.string().default('dev-only-insecure-secret'),
+  ALLOWED_EMAIL_DOMAINS: optional,
+
+  MONGODB_URI: z.string().default('mongodb://localhost:27018/ustaad?directConnection=true'),
+
+  LLM_PROVIDER: z.enum(['google', 'openai']).default('google'),
+  GOOGLE_GENERATIVE_AI_API_KEY: optional,
+  OPENAI_API_KEY: optional,
+  LLM_MODEL: optional,
+  LLM_VISION_MODEL: optional,
+  EMBEDDING_PROVIDER: z.enum(['google', 'openai']).default('openai'),
+  EMBEDDING_MODEL: optional,
+  EMBEDDING_DIMENSIONS: z.coerce.number().int().default(1536),
+
+  CLOUDINARY_CLOUD_NAME: optional,
+  CLOUDINARY_API_KEY: optional,
+  CLOUDINARY_API_SECRET: optional,
+
+  LIVEKIT_URL: optional,
+  LIVEKIT_API_KEY: optional,
+  LIVEKIT_API_SECRET: optional,
+  LIVEKIT_AGENT_NAME: z.string().default('ustaad-teacher'),
+  LEMONSLICE_API_KEY: optional,
+  CARTESIA_API_KEY: optional,
+  CARTESIA_DEFAULT_VOICE_ID: optional,
+  CARTESIA_VERSION: z.string().default('2026-08-14'),
+  LESSON_MAX_MINUTES: z.coerce.number().default(10),
+  LESSON_DAILY_MINUTES_PER_STUDENT: z.coerce.number().default(20),
+  LESSON_ALLOW_VOICE_ONLY_WITHOUT_AVATAR: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+
+  N8N_BASE_URL: optional,
+  N8N_WEBHOOK_INGEST: z.string().default('/webhook/ustaad-ingest'),
+  N8N_WEBHOOK_PLAN: z.string().default('/webhook/ustaad-plan'),
+
+  YOUTUBE_API_KEY: optional,
+  RESEND_API_KEY: optional,
+  EMAIL_FROM: z.string().default('Ustaad <noreply@example.com>'),
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+
+  TUTOR_DAILY_MESSAGES: z.coerce.number().default(60),
+  DISABLE_SCHEDULER: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
+export type Env = z.infer<typeof schema>;
+
+export let env: Env = schema.parse(process.env);
+
+/** Re-read process.env (used by tests that tweak env vars). */
+export function reloadEnv(): Env {
+  env = schema.parse(process.env);
+  return env;
+}
+
+export function configured() {
+  const llmKey = env.LLM_PROVIDER === 'google' ? env.GOOGLE_GENERATIVE_AI_API_KEY : env.OPENAI_API_KEY;
+  const embKey = env.EMBEDDING_PROVIDER === 'google' ? env.GOOGLE_GENERATIVE_AI_API_KEY : env.OPENAI_API_KEY;
+  return {
+    llm: Boolean(llmKey),
+    embeddings: Boolean(embKey),
+    cloudinary: Boolean(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET),
+    livekit: Boolean(env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET),
+    lemonslice: Boolean(env.LEMONSLICE_API_KEY),
+    cartesia: Boolean(env.CARTESIA_API_KEY),
+    n8n: Boolean(env.N8N_BASE_URL),
+    youtube: Boolean(env.YOUTUBE_API_KEY),
+    email: Boolean(env.RESEND_API_KEY),
+    googleOAuth: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+  };
+}
+
+export type ServiceName = keyof ReturnType<typeof configured>;
+
+export const ENV_HINT: Record<ServiceName, string> = {
+  llm: 'GOOGLE_GENERATIVE_AI_API_KEY or OPENAI_API_KEY (matching LLM_PROVIDER)',
+  embeddings: 'OPENAI_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY (matching EMBEDDING_PROVIDER)',
+  cloudinary: 'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET',
+  livekit: 'LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET',
+  lemonslice: 'LEMONSLICE_API_KEY',
+  cartesia: 'CARTESIA_API_KEY',
+  n8n: 'N8N_BASE_URL',
+  youtube: 'YOUTUBE_API_KEY',
+  email: 'RESEND_API_KEY',
+  googleOAuth: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET',
+};
