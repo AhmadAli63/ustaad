@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { bcrypt } from '../src/lib/auth.js';
@@ -35,7 +36,7 @@ export async function makeUser(
   extra: Record<string, unknown> = {},
 ) {
   const email = `${role}-${Math.random().toString(36).slice(2)}@test.edu`;
-  const user = await User.create({
+  const doc: Record<string, unknown> = {
     name: `${role} user`,
     email,
     role,
@@ -44,12 +45,13 @@ export async function makeUser(
     universityId,
     passwordHash: await bcrypt.hash('Password123!', 4),
     ...extra,
-  });
+  };
+  const user = (await User.create(doc)) as unknown as InstanceType<typeof User>;
   const agent = request.agent(app);
   await agent.post('/api/auth/login').send({ email, password: 'Password123!' }).expect(200);
   return { user, agent };
 }
 
-export async function enroll(userId: unknown, offeringId: unknown) {
+export async function enroll(userId: Types.ObjectId, offeringId: Types.ObjectId) {
   await Enrollment.create({ userId, offeringId, active: true });
 }
