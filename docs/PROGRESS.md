@@ -15,19 +15,19 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Quality gate + commit
 
 ## Phase 1: Auth, hierarchy, onboarding, materials
-- [ ] Mongoose models (all of Section 4)
-- [ ] Auth: signup + 6-digit verify + login/logout/me, JWT httpOnly cookie, bcrypt
-- [ ] Optional Google OAuth
-- [ ] Role guards + internal-key guard
-- [ ] Hierarchy routes (universities/departments/degrees/courses/offerings)
-- [ ] Admin CRUD
-- [ ] Onboarding + profile routes
-- [ ] Materials upload (Cloudinary, graceful when unconfigured) + list + signed file URL
-- [ ] Moderation queue approve/reject
-- [ ] Seed script
-- [ ] Web: auth pages, onboarding stepper, dashboard shell, course hub + Materials tab, upload page, moderation page, admin page
-- [ ] API tests (auth flow, role guards, internal key, upload validation)
-- [ ] Quality gate + commit
+- [x] Mongoose models (all of Section 4)
+- [x] Auth: signup + 6-digit verify + login/logout/me, JWT httpOnly cookie, bcrypt
+- [x] Optional Google OAuth
+- [x] Role guards + internal-key guard
+- [x] Hierarchy routes (universities/departments/degrees/courses/offerings)
+- [x] Admin CRUD
+- [x] Onboarding + profile routes
+- [x] Materials upload (Cloudinary, graceful when unconfigured) + list + signed file URL
+- [x] Moderation queue approve/reject
+- [x] Seed script
+- [x] Web: auth pages, onboarding stepper, dashboard shell, course hub + Materials tab, upload page, moderation page, admin page
+- [x] API tests (auth flow, role guards, internal key, upload validation)
+- [x] Quality gate + commit
 
 ## Phase 2: Ingestion + semantic search (50% milestone)
 - [ ] Embeddings service (AI SDK embedMany, batching, retry)

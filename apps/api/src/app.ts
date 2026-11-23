@@ -7,6 +7,14 @@ import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { healthRouter } from './routes/health.js';
+import { loadUser } from './middleware/auth.js';
+import { authRouter } from './routes/auth.js';
+import { catalogRouter } from './routes/catalog.js';
+import { materialsRouter } from './routes/materials.js';
+import { moderationRouter } from './routes/moderation.js';
+import { adminRouter } from './routes/admin.js';
+import { notificationsRouter } from './routes/notifications.js';
+import { internalRouter } from './routes/internal.js';
 
 export function createApp() {
   const app = express();
@@ -18,6 +26,11 @@ export function createApp() {
   if (env.NODE_ENV !== 'test') app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
 
   app.use('/api', healthRouter);
+  app.use('/api', loadUser);
+  app.use('/api/auth', authRouter);
+  app.use('/api', catalogRouter, materialsRouter, moderationRouter, adminRouter, notificationsRouter);
+
+  app.use('/internal', express.json({ limit: '2mb' }), internalRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
