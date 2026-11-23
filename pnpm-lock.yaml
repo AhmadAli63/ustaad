@@ -41,9 +41,6 @@ importers:
       '@ai-sdk/openai':
         specifier: ^4.0.122
         version: 4.0.122(zod@4.6.7)
-      '@livekit/protocol':
-        specifier: ^1.54.1
-        version: 1.54.1
       '@ustaad/shared':
         specifier: workspace:*
         version: link:../../packages/shared

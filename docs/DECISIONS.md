@@ -29,3 +29,13 @@ One line each: decision — reason.
 - Citations: every chunk returned by `searchMaterial` is tracked; the assistant message stores the ones actually cited as `[Label]` in its text (all retrieved if none were cited) and the stream sends them as `finish` message metadata.
 - Quiz MCQs are auto-graded client-side; short answers count as correct only on a near-exact match, and the answers are sent back to the tutor to grade and explain.
 - `TUTOR_DAILY_MESSAGES` (default 60) counts user messages since local midnight.
+- Cartesia via plain REST (`/voices/clone`, `/voices/{id}`, `/tts/bytes`, `Cartesia-Version: 2026-08-14`, `sonic-3`) — no SDK needed for three calls; confirmed against the live docs.
+- `livekit-server-sdk` re-exports `RoomConfiguration`/`RoomAgentDispatch`; imported from there instead of `@livekit/protocol` to avoid duplicate-class version mismatches.
+- `POST /api/lessons/:id/token` serves both first join and reconnects: it dispatches via the token when the room doesn't exist yet, or calls `createDispatch` when the room exists without an agent (participant kind AGENT=4). The lesson page's `TokenSource.custom` uses the cached credentials from `POST /lessons` once, then this endpoint.
+- Agent STT default `deepgram/nova-3` via LiveKit Inference (`AGENT_STT_MODEL`); LLM uses the Google/OpenAI plugin with our own key (saves inference credit), falling back to LiveKit Inference if no key.
+- In avatar mode the agent starts LemonSlice before `session.start` and passes `outputOptions.audioEnabled=false` (the avatar worker publishes synced audio+video). If the avatar fails to start, the lesson continues voice-only and tells the client on `ustaad.status`.
+- Quiz answers never leave the agent: `ustaad.quiz` carries only question text; results go to the API as a `quiz` event (creates a `QuizAttempt` with source `lesson`).
+- Typed fallback when the mic is denied uses `useSessionMessages().send` (LiveKit `lk.chat` topic, which the agent's RoomIO reads as user input).
+- Voice-only for teachers without a ready avatar is an admin setting (`Setting lessons.allowVoiceOnlyWithoutAvatar`, default from `LESSON_ALLOW_VOICE_ONLY_WITHOUT_AVATAR`, default off) — the plan's "admin setting; default disabled".
+- Teacher accounts are linked to `Teacher` records via `Teacher.userId` (admin sets it); `/teacher/avatar` resolves the logged-in teacher through it.
+- Lesson safety sweep runs every minute in the API process (moved into the scheduler in Phase 5).

@@ -51,15 +51,16 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Quality gate + commit
 
 ## Phase 4: AI Teacher live lessons
-- [ ] Avatar setup API (photo via sharp, voice to Cartesia clone, consent v1, test voice, withdraw)
-- [ ] Avatar setup UI (teacher + admin), MediaRecorder voice capture
-- [ ] Lesson start API (quota, enrollment, avatar status, token + RoomAgentDispatch), end, list, safety job
-- [ ] Internal lesson context + events + search routes
-- [ ] Agent: session, tools, prompt, data topics, timers, fallbacks
-- [ ] Lesson page + My lessons
-- [ ] Tests (lesson creation, token dispatch decode, withdraw, prompt builder, metadata parsing, consent validation)
-- [ ] docs/MANUAL-TESTS.md
-- [ ] Quality gate + commit
+- [x] Avatar setup API (photo via sharp, voice to Cartesia clone, consent v1, test voice, withdraw)
+- [x] Avatar setup UI (teacher + admin), MediaRecorder voice capture
+- [x] Lesson start API (quota, enrollment, avatar status, token + RoomAgentDispatch), end, list, safety job
+- [x] Internal lesson context + events + search routes
+- [x] Agent: session, tools, prompt, data topics, timers, fallbacks
+- [x] Lesson page + My lessons
+- [x] Tests (lesson creation, token dispatch decode, withdraw, prompt builder, metadata parsing, consent validation)
+- [x] docs/MANUAL-TESTS.md
+- [x] Quality gate + commit
+- [ ] **Unverified:** end-to-end run with real LiveKit/LemonSlice/Cartesia keys (no keys in this environment) — run docs/MANUAL-TESTS.md
 
 ## Phase 5: Automation, plans, resources, reports
 - [ ] n8n workflow JSON (ingest, plan, nightly, weekly-report) + import verification

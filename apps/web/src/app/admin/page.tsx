@@ -268,6 +268,7 @@ function Runs() {
 
 function Usage() {
   const { data } = useApi<{ lessonMinutes: number; lessons: number; freeMinutes: number }>('/admin/usage');
+  const setting = useApi<{ allowVoiceOnlyWithoutAvatar: boolean }>('/admin/settings/lessons');
   if (!data) return <LoadingBlock />;
   const pct = Math.min(100, (data.lessonMinutes / data.freeMinutes) * 100);
   return (
@@ -279,6 +280,20 @@ function Usage() {
           <div className="h-full bg-amber" style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-2 text-sm text-muted">{data.lessons} lessons</p>
+        <label className="mt-5 flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 size-4"
+            checked={setting.data?.allowVoiceOnlyWithoutAvatar ?? false}
+            onChange={async (e) => {
+              await api('/admin/settings/lessons', { method: 'PATCH', body: { allowVoiceOnlyWithoutAvatar: e.target.checked } });
+              void setting.reload();
+            }}
+          />
+          <span>
+            Allow voice-only lessons when a teacher has no ready avatar (not set up or withdrawn). Off by default: those lessons are disabled with a message.
+          </span>
+        </label>
       </CardContent>
     </Card>
   );

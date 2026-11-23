@@ -29,7 +29,7 @@ export function AppShell({ children, roles, wide }: { children: React.ReactNode;
   const notes = useApi<{ unread: number }>(me ? '/notifications' : null);
 
   if (loading) return <LoadingBlock />;
-  const items = NAV.filter((n) => !n.roles || n.roles.includes(me!.role) || me!.role === 'admin');
+  const items = NAV.filter((n) => !n.roles || n.roles.includes(me!.role) || (me!.role === 'admin' && n.href !== '/teacher/avatar'));
 
   return (
     <div className="min-h-screen">

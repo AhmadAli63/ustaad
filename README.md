@@ -46,3 +46,28 @@ See [`.env.example`](.env.example). Every external service is optional: when a k
 ```bash
 pnpm typecheck && pnpm lint && pnpm test
 ```
+
+## AI Teacher agent (LiveKit)
+
+The agent in `apps/agent` is a standalone npm package (no workspace imports) so it can deploy on its own.
+
+```bash
+cd apps/agent
+cp .env.example .env.local      # LIVEKIT_*, USTAAD_API_URL, INTERNAL_API_KEY, LEMONSLICE_API_KEY, CARTESIA_API_KEY, GOOGLE_API_KEY/OPENAI_API_KEY
+npm install
+lk cloud auth                   # once: links the LiveKit CLI to your project
+lk agent dev                    # or: npm run dev — prints an Agent Console link to test without the web app
+```
+
+Deploy to LiveKit Cloud (free Build plan: 1 agent deployment, 1,000 agent minutes/month):
+
+```bash
+cd apps/agent
+lk agent create                 # first time: registers the agent and builds from ./Dockerfile
+lk agent update-secrets --secrets-file .env.local   # check `lk agent --help` for the current secrets command
+lk agent deploy                 # later releases
+```
+
+`USTAAD_API_URL` must be reachable from LiveKit Cloud (your Render URL, or a tunnel in development).
+Fallbacks: no LemonSlice key or no photo → voice-only lesson; no cloned voice → `CARTESIA_DEFAULT_VOICE_ID`;
+no Cartesia key → LiveKit Inference stock voice. See [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).

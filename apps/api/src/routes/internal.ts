@@ -8,9 +8,11 @@ import { User } from '../models/index.js';
 import { hybridSearch } from '../services/search.js';
 import { ingestMaterial } from '../workflows/ingest.js';
 import { runWorkflow, type Trigger } from '../workflows/run.js';
+import { internalLessonsRouter } from './internal-lessons.js';
 
 export const internalRouter = Router();
 internalRouter.use(requireInternalKey);
+internalRouter.use(internalLessonsRouter);
 
 const triggerOf = (req: { header: (n: string) => string | undefined }): Trigger =>
   (req.header('x-trigger') as Trigger) === 'cron' ? 'cron' : 'n8n';

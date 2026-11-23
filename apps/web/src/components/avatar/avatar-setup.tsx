@@ -1,0 +1,183 @@
+'use client';
+import { AlertTriangle, ImagePlus, Trash2, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { CONSENT_VERSION, consentStatement } from '@ustaad/shared';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ApiErrorView, LoadingBlock, NotConfigured } from '@/components/ui/states';
+import { useApi } from '@/hooks/use-api';
+import { api, API_URL } from '@/lib/api';
+import { teacherName, type TeacherRef } from '@/lib/types';
+import { formatDate } from '@/lib/utils';
+import { VoiceRecorder } from './voice-recorder';
+
+type AvatarInfo = {
+  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; withdrawnAt?: string;
+  consent?: { given: boolean; onBehalf: boolean; statementText: string; at: string };
+};
+type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; cartesia: boolean; lemonslice: boolean } };
+
+const STATUS: Record<string, { label: string; v: 'success' | 'amber' | 'muted' | 'danger' }> = {
+  ready: { label: 'Ready', v: 'success' },
+  processing: { label: 'Processing…', v: 'amber' },
+  none: { label: 'Not set up', v: 'muted' },
+  withdrawn: { label: 'Withdrawn', v: 'muted' },
+  failed: { label: 'Failed', v: 'danger' },
+};
+
+export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf: boolean }) {
+  const { data, loading, error, reload } = useApi<Resp>(endpoint);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [voice, setVoice] = useState<Blob | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState<unknown>(null);
+
+  if (loading && !data) return <LoadingBlock />;
+  if (error || !data) return <ApiErrorView error={error} retry={reload} />;
+  const name = teacherName(data.teacher);
+  const statement = consentStatement(data.teacher.name, onBehalf);
+  const a = data.avatar;
+  const photoUrl = photo ? URL.createObjectURL(photo) : null;
+
+  async function submit() {
+    if (!photo || !voice) return;
+    const fd = new FormData();
+    fd.set('photo', photo);
+    fd.set('voiceSample', voice, voice instanceof File ? voice.name : `voice.${voice.type.includes('ogg') ? 'ogg' : 'webm'}`);
+    fd.set('consent', String(agreed));
+    fd.set('statementVersion', CONSENT_VERSION);
+    fd.set('statementText', statement);
+    fd.set('onBehalf', String(onBehalf));
+    setBusy(true);
+    setSubmitError(null);
+    try {
+      await api(endpoint, { method: 'POST', body: fd });
+      toast.success('Avatar saved');
+      setPhoto(null);
+      setVoice(null);
+      setAgreed(false);
+      void reload();
+    } catch (e) {
+      setSubmitError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function testVoice() {
+    try {
+      const res = await fetch(`${API_URL}/api${endpoint}/test-voice`, { method: 'POST', credentials: 'include' });
+      if (!res.ok) throw new Error(((await res.json()) as { error?: { message?: string } }).error?.message ?? 'Failed');
+      void new Audio(URL.createObjectURL(await res.blob())).play();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function withdraw() {
+    if (!window.confirm(`Withdraw permission for ${name}? This deletes the photo, voice sample and voice copy. Lessons will stop.`)) return;
+    try {
+      await api(endpoint, { method: 'DELETE' });
+      toast.success('Permission withdrawn and data deleted');
+      void reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Card>
+        <CardHeader>
+          <CardTitle>Current status</CardTitle>
+          <CardDescription>{name}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          <Badge className="self-start" variant={STATUS[a.status]?.v}>{STATUS[a.status]?.label ?? a.status}</Badge>
+          {a.statusReason && <p className="text-xs text-muted">{a.statusReason}</p>}
+          {a.photoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={a.photoUrl} alt={`${name} avatar photo`} className="h-48 w-32 rounded-lg object-cover" />
+          )}
+          <p>Voice: {a.cartesiaVoiceId ? 'cloned' : a.status === 'ready' ? 'default stock voice' : '—'}</p>
+          {a.consent?.given && <p className="text-xs text-muted">Consent {a.consent.onBehalf ? '(on behalf, by admin)' : '(by teacher)'} on {formatDate(a.consent.at)}</p>}
+          {a.withdrawnAt && <p className="text-xs text-muted">Withdrawn on {formatDate(a.withdrawnAt)}</p>}
+          <div className="flex flex-wrap gap-2">
+            {a.status === 'ready' && <Button size="sm" variant="outline" onClick={testVoice}><Volume2 /> Test voice</Button>}
+            {['ready', 'failed', 'processing'].includes(a.status) && <Button size="sm" variant="danger" onClick={withdraw}><Trash2 /> Withdraw</Button>}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>{a.status === 'ready' ? 'Replace photo & voice' : 'Set up the AI Teacher'}</CardTitle>
+          <CardDescription>Students see an AI avatar made from this photo, speaking in a copy of this voice. Every lesson is labelled AI-generated.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          {!data.services.cloudinary && <NotConfigured message="Not configured: add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET to .env (the avatar service needs a public photo URL)." />}
+          {!data.services.cartesia && <NotConfigured message="Cartesia is not configured (CARTESIA_API_KEY): lessons will use a default voice instead of a voice copy." />}
+          {!data.services.lemonslice && <NotConfigured message="LemonSlice is not configured (LEMONSLICE_API_KEY): lessons run voice-only with the static photo." />}
+
+          <section>
+            <h3 className="mb-2 font-semibold text-navy">1. Photo</h3>
+            <div className="flex flex-wrap gap-4">
+              <div className="relative grid h-[280px] w-[184px] place-items-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-paper">
+                {photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photoUrl} alt="Selected photo preview" className="size-full object-cover" />
+                ) : (
+                  <ImagePlus className="size-8 text-muted" aria-hidden />
+                )}
+                {/* portrait crop guide: the avatar renders ~368×560 and centre-crops */}
+                <div className="pointer-events-none absolute inset-0 border-[3px] border-amber/80" aria-hidden />
+                <div className="pointer-events-none absolute left-1/2 top-[18%] h-[42%] w-[46%] -translate-x-1/2 rounded-[50%] border-2 border-dashed border-white/80" aria-hidden />
+              </div>
+              <div className="flex max-w-sm flex-col gap-2 text-sm">
+                <ul className="list-disc pl-5 text-muted">
+                  <li>One front-facing, well-lit photo</li>
+                  <li>Face and mouth clearly visible, neutral expression</li>
+                  <li>Plain background, shoulders up</li>
+                  <li>JPG, PNG or WebP, up to 8 MB</li>
+                </ul>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="Photo"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    if (f && f.size > 8 * 1024 * 1024) return toast.error('Photo must be 8 MB or smaller');
+                    setPhoto(f);
+                  }}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h3 className="mb-2 font-semibold text-navy">2. Voice sample (20–30 seconds)</h3>
+            <p className="mb-2 text-sm text-muted">Read this paragraph at a normal teaching pace in a quiet room.</p>
+            <VoiceRecorder value={voice} onChange={setVoice} />
+          </section>
+
+          <section className="rounded-xl border border-amber/60 bg-amber/5 p-4">
+            <h3 className="mb-2 flex items-center gap-2 font-semibold text-navy"><AlertTriangle className="size-4 text-amber" aria-hidden /> 3. Consent (required)</h3>
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="mt-1 size-4" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+              <span>{statement}</span>
+            </label>
+            {onBehalf && <p className="mt-2 text-xs text-muted">This is recorded as consent given on the teacher’s behalf by you (statement {CONSENT_VERSION}).</p>}
+          </section>
+
+          {!!submitError && <ApiErrorView error={submitError} />}
+          <Button variant="accent" size="lg" disabled={!photo || !voice || !agreed || busy} onClick={submit}>
+            {busy ? 'Uploading & cloning voice…' : 'Save AI Teacher'}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
