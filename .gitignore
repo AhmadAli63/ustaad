@@ -13,3 +13,5 @@ apps/agent/.env.local
 *.tsbuildinfo
 .uploads/
 .uploads-test/
+playwright-report/
+test-results/

@@ -61,7 +61,7 @@ export function TutorTab({ offeringId, initialThreadId }: { offeringId: string; 
   const activeMode = current?.mode ?? mode;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
       <aside className="flex flex-col gap-3">
         <fieldset>
           <legend className="mb-1.5 text-xs font-medium text-muted">Mode</legend>

@@ -73,9 +73,10 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Quality gate + commit
 
 ## Phase 6: Polish, tests, deploy
-- [ ] Empty/loading/error states, rate limits
-- [ ] Playwright smoke test
-- [ ] docs/DEMO.md, docs/ARCHITECTURE.md (Mermaid)
-- [ ] Deploy guides + production cookie/CORS
-- [ ] Final README pass
-- [ ] Quality gate + commit
+- [x] Empty/loading/error states, rate limits
+- [x] Playwright smoke test
+- [x] docs/DEMO.md, docs/ARCHITECTURE.md (Mermaid)
+- [x] Deploy guides + production cookie/CORS
+- [x] Final README pass
+- [x] Quality gate + commit
+- [ ] **Unverified:** real deploys (Vercel/Render/Atlas/LiveKit Cloud) — no credentials in the build environment; steps in docs/DEPLOY.md

@@ -31,7 +31,7 @@ export function ExamPrepTab({ offeringId }: { offeringId: string }) {
   if (!rows.length) return <EmptyState title="No past-paper questions yet" body="Once past papers for this teacher are approved, you’ll see which topics come up most." />;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader className="flex-row items-start justify-between gap-3">
           <div>

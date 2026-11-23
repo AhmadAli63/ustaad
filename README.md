@@ -1,51 +1,111 @@
 # Ustaad
 
-AI study portal: pick your university → department → degree → semester → courses → teacher, and get that teacher's
-past papers and notes, semantic search, an AI tutor with citations, n8n study-plan automation, ranked resources, and
-**live AI Teacher lessons** (LiveKit + LemonSlice avatar + Cartesia voice clone, consent-first).
+**Ustaad** (اُستاد, "teacher / mentor") is an AI study portal. A student picks university → department → degree →
+semester → courses → the teacher for each course, and gets a hub per course with that teacher's past papers, notes,
+quizzes and assignments, plus four AI features:
 
-> Status: under construction. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
+1. **Semantic search**: hybrid vector + keyword search (Reciprocal Rank Fusion) with query intent parsing, similar
+   questions across years, and topic frequency.
+2. **AI tutor**: streaming RAG chat with citations, Explain / Solve / Quiz me / Exam prep modes, interactive quizzes.
+3. **Workflow automation (n8n)**: upload ingestion, study plans that rebalance themselves, nightly resource
+   ranking, weekly reports, with a `node-cron` fallback.
+4. **AI Teacher live lessons**: a live, interruptible video lesson from an AI avatar of the teacher (LemonSlice,
+   from one consented photo) speaking in a clone of their voice (Cartesia), running on LiveKit Agents.
+
+Progress: [`docs/PROGRESS.md`](docs/PROGRESS.md) · decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md) ·
+architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · demos: [`docs/DEMO.md`](docs/DEMO.md),
+[`docs/DEMO-50.md`](docs/DEMO-50.md) · deploy: [`docs/DEPLOY.md`](docs/DEPLOY.md) · manual lesson tests:
+[`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).
 
 ## Repo layout
 
 | Path | What |
 |---|---|
-| `apps/web` | Next.js (App Router) frontend, :3000 |
-| `apps/api` | Express API, all business logic + AI pipelines, :4000 |
+| `apps/web` | Next.js (App Router) + Tailwind + shadcn-style UI, :3000 |
+| `apps/api` | Express API: all business logic + AI pipelines, :4000 |
 | `apps/agent` | LiveKit AI Teacher agent (standalone npm package, deploys with `lk agent`) |
 | `packages/shared` | zod schemas + types shared by web and api |
 | `n8n/workflows` | importable n8n workflow JSON |
-| `scripts` | `setup-indexes.ts`, `seed.ts` |
-| `docs` | progress, decisions, architecture, demo scripts |
+| `scripts` | `setup-indexes.ts`, `seed.ts`, `seed-data.ts` (edit teacher names here), `sample-content.ts` |
+| `e2e` | Playwright smoke test |
 
-## Quick start (local)
+## Accounts you need
 
-Requirements: Node 24+, pnpm 10, Docker.
+Everything is optional at boot. Missing keys show "Not configured: add `X` to .env" in the UI.
+
+| Service | Plan | Used for |
+|---|---|---|
+| [LiveKit Cloud](https://cloud.livekit.io) | Free "Build" | Live lessons + agent hosting |
+| [LiveKit CLI `lk`](https://docs.livekit.io/home/cli/) | `brew install livekit-cli`, then `lk cloud auth` | Running/deploying the agent |
+| [LemonSlice](https://lemonslice.com) | API key | Avatar video from the teacher's photo |
+| [Cartesia](https://play.cartesia.ai) | **Pro ($5/mo)**: free plan has no voice cloning | Voice clone + TTS |
+| [Google AI Studio](https://aistudio.google.com/apikey) **or** [OpenAI](https://platform.openai.com/api-keys) | API key | LLM + embeddings |
+| [Cloudinary](https://cloudinary.com) | Free | File storage (required in production) |
+| [MongoDB Atlas](https://www.mongodb.com/atlas) | Free M0 (prod) / Docker locally | Database + vector search |
+| [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com) | YouTube Data API v3 key | Playlist discovery |
+| [Resend](https://resend.com) (optional) | Free | Emails (dev: printed to the API console) |
+| [Google OAuth client](https://console.cloud.google.com/apis/credentials) (optional) | Free | "Continue with Google" (redirect URI `<API_URL>/api/auth/google/callback`) |
+
+## Quick start (local, ~15 minutes)
+
+Requirements: Node 24+, pnpm 10 (`npm i -g pnpm` or `corepack enable`), Docker.
 
 ```bash
-cp .env.example .env            # fill keys you have; everything is optional at boot
+git clone <repo> ustaad && cd ustaad
+cp .env.example .env            # add the keys you have
 pnpm install
 pnpm agent:install              # the agent has its own npm lockfile
 docker compose up -d            # MongoDB Atlas Local (host port 27018) + n8n (:5678)
-pnpm setup:indexes              # creates vector + full-text search indexes (idempotent)
-pnpm dev                        # web :3000 + api :4000
+pnpm setup:indexes              # vector + full-text search indexes (idempotent; waits until READY)
+pnpm seed                       # demo university, courses, users, synthetic sample papers
+pnpm dev                        # web http://localhost:3000 + api http://localhost:4000
 ```
 
-Check `http://localhost:4000/api/health`: it reports the DB, the search indexes, and which services are configured.
+Log in as `student@demo.local`, `moderator@demo.local` or `admin@demo.local` (password `Password123!`).
+`http://localhost:4000/api/health` shows the DB, the search indexes and which services are configured.
+After adding AI keys, run `pnpm seed --reingest` so the sample material gets embeddings and AI topics.
 
-> **Port 27018?** The container publishes on 27018 so it never collides with a local `mongod` on 27017
-> (which lacks Atlas Search). Change it with `MONGO_PORT`.
+> **Port 27018?** The container publishes on 27018 so it never collides with a local `mongod` on 27017 (which
+> lacks Atlas Search). Change it with `MONGO_PORT` and `MONGODB_URI`.
+>
+> **First boot of atlas-local:** its search process can take a minute; `pnpm setup:indexes` waits for it.
 
 ## Environment variables
 
-See [`.env.example`](.env.example). Every external service is optional: when a key is missing the feature shows
-"Not configured: add `X` to .env" and the rest of the app keeps working.
+All variables are listed with comments in [`.env.example`](.env.example) (root, read by the API and scripts),
+[`apps/web/.env.example`](apps/web/.env.example) (`NEXT_PUBLIC_API_URL`) and
+[`apps/agent/.env.example`](apps/agent/.env.example). Key ones:
 
-## Quality gate
+| Variable | Notes |
+|---|---|
+| `MONGODB_URI` | `mongodb://localhost:27018/ustaad?directConnection=true` locally, Atlas SRV in production |
+| `LLM_PROVIDER`, `GOOGLE_GENERATIVE_AI_API_KEY` / `OPENAI_API_KEY`, `LLM_MODEL` | Tutor, classification, OCR, plans |
+| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | Must match the vector index (1536 for `text-embedding-3-small`; 768 for Gemini with reduced output) |
+| `INTERNAL_API_KEY` | Shared secret for n8n and the agent → `/internal/*` |
+| `LIVEKIT_*`, `LEMONSLICE_API_KEY`, `CARTESIA_*` | Live lessons |
+| `LESSON_MAX_MINUTES`, `LESSON_DAILY_MINUTES_PER_STUDENT` | Cost guards |
+| `N8N_BASE_URL` | Empty = in-process cron fallback |
+| `ALLOWED_EMAIL_DOMAINS` | Restrict signups to university emails |
+
+## Running each app
+
+| Command | What |
+|---|---|
+| `pnpm dev` | API (tsx watch) + web (next dev) |
+| `pnpm --filter @ustaad/api dev` / `pnpm --filter @ustaad/web dev` | One app |
+| `pnpm agent:dev` | The AI Teacher agent (needs `apps/agent/.env.local`) |
+| `pnpm build` | Production builds of shared, api, web |
+| `pnpm seed [--reingest]`, `pnpm setup:indexes` | Data + indexes |
+
+## Testing
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm test
+pnpm typecheck && pnpm lint && pnpm test     # quality gate (API tests use the atlas-local container, DB ustaad_test_*)
+pnpm e2e                                     # Playwright smoke: signup → onboarding → search → tutor (stream mocked)
 ```
+
+AI calls are mocked in tests (fake embedding model + scripted language model); no paid API is called.
+Live audio/video is covered by [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).
 
 ## AI Teacher agent (LiveKit)
 
@@ -105,3 +165,20 @@ editor ("Run now" node), or from the CLI:
 **Without n8n:** leave `N8N_BASE_URL` empty and the API runs the same jobs in-process with `node-cron`
 (nightly 02:00, Sunday 18:00) and handles upload/plan triggers directly. If n8n is configured but unreachable,
 the API falls back to running the workflow in-process.
+
+## Deploying
+
+See [`docs/DEPLOY.md`](docs/DEPLOY.md): Vercel (web), Render (`render.yaml`, API), MongoDB Atlas, LiveKit Cloud
+(agent), n8n on Docker/Render. In production the session cookie is `SameSite=None; Secure` and CORS allows only
+`WEB_URL`.
+
+## Demo
+
+[`docs/DEMO.md`](docs/DEMO.md) is the 5-minute class demo: student login → course hub → semantic search → tutor with
+citations → **live AI lesson with the teacher's avatar** → study plan → n8n executions.
+
+## Responsible AI
+
+Teacher avatars require a versioned consent statement (self or admin-on-behalf), can be withdrawn at any time
+(deleting the photo, voice sample and voice copy), and every lesson is labelled "AI-generated · not a recording of
+{teacher}". All seeded papers are synthetic and labelled as such.

@@ -161,7 +161,7 @@ function Crud({ entity }: { entity: Entity }) {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle>{def.label}</CardTitle>

@@ -35,6 +35,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // background workflows (e.g. the plan build fired by onboarding) must finish before the DB goes away
+  const runs = mongoose.connection.db?.collection('workflowruns');
+  for (let i = 0; i < 100 && runs && (await runs.countDocuments({ status: 'running' })); i++) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await new Promise((r) => setTimeout(r, 200));
   await mongoose.connection.db?.dropDatabase();
   await mongoose.disconnect();
 });

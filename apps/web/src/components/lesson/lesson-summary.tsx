@@ -52,7 +52,7 @@ export function LessonSummary({ lessonId, initial }: { lessonId: string; initial
 
   const l = d.lesson;
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader><CardTitle className="flex items-center gap-2"><CheckCircle2 className="size-5 text-success" aria-hidden /> Lesson complete: {l.topic}</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-4">

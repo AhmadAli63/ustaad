@@ -41,8 +41,8 @@ export function MaterialsTab({ offeringId }: { offeringId: string }) {
       {loading && !data ? <LoadingBlock /> : error ? <ApiErrorView error={error} retry={reload} /> : !data?.items.length ? (
         <EmptyState title="No approved material yet" body="Be the first to upload a past paper or notes for this teacher. Moderators review uploads before they appear." />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-5">
-          <ul className="flex flex-col gap-2 lg:col-span-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+          <ul className="flex min-w-0 flex-col gap-2 lg:col-span-2">
             {data.items.map((m) => (
               <li key={m._id}>
                 <button onClick={() => setPreview(m)} className={`w-full rounded-lg border bg-white p-3 text-left transition hover:border-brand ${preview?._id === m._id ? 'border-brand' : 'border-line'}`}>
@@ -60,7 +60,7 @@ export function MaterialsTab({ offeringId }: { offeringId: string }) {
               </li>
             ))}
           </ul>
-          <div className="lg:col-span-3">
+          <div className="min-w-0 lg:col-span-3">
             {preview ? <MaterialPreview m={preview} /> : <EmptyState title="Select a file to preview" />}
           </div>
         </div>

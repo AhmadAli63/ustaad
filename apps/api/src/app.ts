@@ -8,6 +8,7 @@ import { logger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { healthRouter } from './routes/health.js';
 import { loadUser } from './middleware/auth.js';
+import { generalLimiter } from './middleware/rateLimit.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter } from './routes/catalog.js';
 import { materialsRouter } from './routes/materials.js';
@@ -31,7 +32,7 @@ export function createApp() {
   if (env.NODE_ENV !== 'test') app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
 
   app.use('/api', healthRouter);
-  app.use('/api', loadUser);
+  app.use('/api', generalLimiter, loadUser);
   app.use('/api/auth', authRouter);
   app.use('/api', catalogRouter, materialsRouter, moderationRouter, adminRouter, notificationsRouter, searchRouter, tutorRouter, lessonsRouter, avatarRouter, planRouter);
 

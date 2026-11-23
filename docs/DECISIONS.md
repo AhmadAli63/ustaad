@@ -47,3 +47,6 @@ One line each: decision — reason.
 - Resource "starts" are recorded when a student opens a resource (`POST /resources/:id/start`); completion rate = completions / starts.
 - Resource quiz uplift compares students' average quiz score on the resource's topics (QuizAttempt.topic) for completers vs non-completers, requiring ≥3 students on each side.
 - Lesson safety sweep moved into the node-cron scheduler (always on); nightly/weekly cron jobs only run when `N8N_BASE_URL` is empty.
+- Playwright smoke mocks only the tutor's model stream (route interception); signup, verification, onboarding, search and thread creation hit the real API/DB. It reuses running dev servers or starts `pnpm dev`.
+- Global `generalLimiter` (300 req/min/IP) on `/api`, stricter limits on auth (30/15 min) and AI routes (20/min); disabled in tests.
+- Deploy targets documented in docs/DEPLOY.md + `render.yaml`; Vercel builds `packages/shared` before the web app because the web bundle resolves `@ustaad/shared` to `dist/`.

@@ -28,7 +28,7 @@ function Dashboard() {
         subtitle={me?.semester ? `Semester ${me.semester} · ${me.section ?? ''}` : undefined}
         actions={<Button variant="outline" asChild><Link href="/onboarding">Edit courses & goals</Link></Button>}
       />
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           <TodaySessions />
           <section>

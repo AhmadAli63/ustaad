@@ -22,7 +22,7 @@ export function ResourcesTab({ offeringId, courseId }: { offeringId: string; cou
   if (loading && !data) return <LoadingBlock />;
   if (error) return <ApiErrorView error={error} retry={reload} />;
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <div className="flex flex-col gap-3 lg:col-span-2">
         <p className="text-sm text-muted">Ranked nightly by what helped past students: ratings, how many finished, and quiz improvement.</p>
         {!data?.items.length ? <EmptyState title="No resources yet" body="Suggest a playlist or article that helped you." /> : data.items.map((r, i) => <ResourceRow key={r._id} r={r} rank={i + 1} onChange={reload} />)}
