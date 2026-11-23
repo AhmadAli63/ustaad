@@ -38,7 +38,8 @@ Everything is optional at boot. Missing keys show "Not configured: add `X` to .e
 | [LiveKit Cloud](https://cloud.livekit.io) | Free "Build" | Live lessons + agent hosting |
 | [LiveKit CLI `lk`](https://docs.livekit.io/home/cli/) | `brew install livekit-cli`, then `lk cloud auth` | Running/deploying the agent |
 | [Anam](https://lab.anam.ai/register) | **Free** (30 min/month, 3-min sessions, non-commercial) | Video avatar from the teacher's photo (default) |
-| [Fish Audio](https://fish.audio/app/developers/get-started/) | **Free** API model `s2.1-pro-free` ($0); student credits for school emails | Voice clone + TTS (default) |
+| [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) (if you have it) | Starter+ for voice cloning via API | Voice clone + TTS (preferred when its key is set) |
+| [Fish Audio](https://fish.audio/app/developers/get-started/) | **Free** API model `s2.1-pro-free` ($0); clones are made on the website (free) and pasted by ID | Voice clone + TTS |
 | [LemonSlice](https://lemonslice.com) (alternative) | From $8/mo | Video avatar from the teacher's photo |
 | [Cartesia](https://play.cartesia.ai) (alternative) | Pro ($5/mo): free plan has no cloning | Voice clone + TTS |
 | [Google AI Studio](https://aistudio.google.com/apikey) **or** [OpenAI](https://platform.openai.com/api-keys) | API key | LLM + embeddings |
@@ -98,6 +99,7 @@ All variables are listed with comments in [`.env.example`](.env.example) (root, 
 | `pnpm agent:dev` | The AI Teacher agent (needs `apps/agent/.env.local`) |
 | `pnpm build` | Production builds of shared, api, web |
 | `pnpm seed [--reingest]`, `pnpm setup:indexes` | Data + indexes |
+| `pnpm check:services` | Read-only check of every configured key (LLM, embeddings, Cloudinary, LiveKit, Anam, ElevenLabs, Fish, YouTube) |
 
 ## Testing
 
@@ -131,8 +133,8 @@ lk agent deploy                 # later releases
 ```
 
 `USTAAD_API_URL` must be reachable from LiveKit Cloud (your Render URL, or a tunnel in development).
-Providers: video avatar = **Anam** (default, free plan) or LemonSlice; voice = **Fish Audio** (default, `s2.1-pro-free`)
-or Cartesia. Choose with `AVATAR_PROVIDER` / `VOICE_PROVIDER` (`auto` picks whichever key is set, preferring the free
+Providers: video avatar = **Anam** (default, free plan) or LemonSlice; voice = **ElevenLabs**, **Fish Audio**
+(`s2.1-pro-free`) or Cartesia. Choose with `AVATAR_PROVIDER` / `VOICE_PROVIDER` (`auto` picks whichever key is set, preferring the free
 ones). Fallbacks: no video provider → voice-only lesson with the photo; no cloned voice → the provider's default voice
 → LiveKit Inference stock voice. **Anam's free plan caps sessions at 3 minutes: set `LESSON_MAX_MINUTES=3`.** See [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).
 

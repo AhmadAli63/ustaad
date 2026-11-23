@@ -36,7 +36,7 @@ export type LessonContext = {
     photoUrl: string | null;
     provider: 'anam' | 'lemonslice' | null;
     anamAvatarId: string | null;
-    voiceProvider: 'fishaudio' | 'cartesia' | null;
+    voiceProvider: 'elevenlabs' | 'fishaudio' | 'cartesia' | null;
     voiceId: string | null;
   };
   course: { code: string; title: string; topics: string[] };

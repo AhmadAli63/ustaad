@@ -11,7 +11,7 @@ const teacherAvatarSchema = new Schema(
     voiceSampleUrl: String,
     voiceSamplePublicId: String,
     cartesiaVoiceId: String, // legacy (pre voice-provider switch)
-    voiceProvider: { type: String, enum: ['fishaudio', 'cartesia'] },
+    voiceProvider: { type: String, enum: ['elevenlabs', 'fishaudio', 'cartesia'] },
     voiceId: String,
     /** voice created outside Ustaad (pasted ID): never deleted by Ustaad */
     voiceExternal: { type: Boolean, default: undefined },

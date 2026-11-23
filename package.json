@@ -18,7 +18,8 @@
     "predev": "pnpm --filter @ustaad/shared build",
     "agent:install": "npm --prefix apps/agent install",
     "agent:dev": "npm --prefix apps/agent run dev",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check:services": "tsx --env-file-if-exists=.env scripts/check-services.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

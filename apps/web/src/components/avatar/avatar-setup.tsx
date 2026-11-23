@@ -18,8 +18,8 @@ type AvatarInfo = {
   status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; voiceId?: string; voiceProvider?: string; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string;
   consent?: { given: boolean; onBehalf: boolean; statementText: string; at: string };
 };
-type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'fishaudio' | 'cartesia' | null; video: 'anam' | 'lemonslice' | null } };
-const PROVIDER_LABEL: Record<string, string> = { fishaudio: 'Fish Audio', cartesia: 'Cartesia', anam: 'Anam', lemonslice: 'LemonSlice' };
+type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'elevenlabs' | 'fishaudio' | 'cartesia' | null; video: 'anam' | 'lemonslice' | null } };
+const PROVIDER_LABEL: Record<string, string> = { elevenlabs: 'ElevenLabs', fishaudio: 'Fish Audio', cartesia: 'Cartesia', anam: 'Anam', lemonslice: 'LemonSlice' };
 
 const STATUS: Record<string, { label: string; v: 'success' | 'amber' | 'muted' | 'danger' }> = {
   ready: { label: 'Ready', v: 'success' },
@@ -124,14 +124,16 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           <p>Video: {a.avatarProvider ? `${PROVIDER_LABEL[a.avatarProvider]} avatar` : a.status === 'ready' ? 'photo only (voice lesson)' : '—'}</p>
           {a.consent?.given && <p className="text-xs text-muted">Consent {a.consent.onBehalf ? '(on behalf, by admin)' : '(by teacher)'} on {formatDate(a.consent.at)}</p>}
           {a.withdrawnAt && <p className="text-xs text-muted">Withdrawn on {formatDate(a.withdrawnAt)}</p>}
-          {data.services.voice === 'fishaudio' && a.consent?.given && a.photoUrl && (
+          {(data.services.voice === 'fishaudio' || data.services.voice === 'elevenlabs') && a.consent?.given && a.photoUrl && (
             <div className="flex flex-col gap-1.5 rounded-lg border border-line p-3">
               <label htmlFor="fish-voice" className="text-xs font-medium">Use an existing voice</label>
               <p className="text-xs text-muted">
-                Clone the voice for free at <a className="text-brand underline" href="https://fish.audio/app/" target="_blank" rel="noreferrer">fish.audio</a> using the recorded sample, then paste the voice ID from its page here.
+                {data.services.voice === 'elevenlabs'
+                  ? 'Already cloned this voice in ElevenLabs (Voices → your voice → ID)? Paste its voice ID here.'
+                  : <>Clone the voice for free at <a className="text-brand underline" href="https://fish.audio/app/" target="_blank" rel="noreferrer">fish.audio</a> using the recorded sample, then paste the voice ID from its page here.</>}
               </p>
               <div className="flex gap-1.5">
-                <Input id="fish-voice" placeholder="Fish Audio voice ID" value={pastedVoice} onChange={(e) => setPastedVoice(e.target.value)} className="h-8 text-xs" />
+                <Input id="fish-voice" placeholder={`${PROVIDER_LABEL[data.services.voice]} voice ID`} value={pastedVoice} onChange={(e) => setPastedVoice(e.target.value)} className="h-8 text-xs" />
                 <Button size="sm" disabled={attaching || pastedVoice.trim().length < 8} onClick={attachVoice}>{attaching ? '…' : 'Use'}</Button>
               </div>
             </div>
@@ -150,7 +152,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           {!data.services.cloudinary && <NotConfigured message="Not configured: add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET to .env (the avatar service needs a public photo URL)." />}
-          {!data.services.voice && <NotConfigured message="No voice-clone provider: add FISH_API_KEY (free model) or CARTESIA_API_KEY to .env. Lessons will use a stock voice." />}
+          {!data.services.voice && <NotConfigured message="No voice-clone provider: add ELEVENLABS_API_KEY, FISH_API_KEY (free model) or CARTESIA_API_KEY to .env. Lessons will use a stock voice." />}
           {!data.services.video && <NotConfigured message="No video-avatar provider: add ANAM_API_KEY (free plan) or LEMONSLICE_API_KEY to .env. Lessons run voice-only with the photo." />}
           {(data.services.voice || data.services.video) && (
             <p className="text-xs text-muted">

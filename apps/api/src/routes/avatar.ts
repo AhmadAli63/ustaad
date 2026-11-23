@@ -12,8 +12,8 @@ import { aiLimiter } from '../middleware/rateLimit.js';
 import { body } from '../middleware/validate.js';
 import { Teacher, TeacherAvatar, type TeacherDoc } from '../models/index.js';
 import { createAvatar as createAnamAvatar, deleteAvatar as deleteAnamAvatar } from '../services/anam.js';
-import { cloneTeacherVoice, deleteTeacherVoice, sampleVoice } from '../services/voice.js';
-import { getVoice as getFishVoice, isCloneLimitError } from '../services/fishaudio.js';
+import { cloneTeacherVoice, deleteTeacherVoice, lookupExternalVoice, sampleVoice } from '../services/voice.js';
+import { isCloneLimitError } from '../services/fishaudio.js';
 import { SETTING_KEYS, allowVoiceOnlyWithoutAvatar, setSetting } from '../services/settings.js';
 import { deleteFile, putFile } from '../services/storage.js';
 import { z } from 'zod';
@@ -224,18 +224,19 @@ avatarRouter.post('/admin/teachers/:id/avatar/test-voice', aiLimiter, requireAut
 async function attachVoice(teacherId: Types.ObjectId, voiceId: string) {
   const a = await TeacherAvatar.findOne({ teacherId }).lean();
   if (!a?.consent?.given || !a.photoUrl) throw badRequest('Upload the photo and voice sample with consent first');
-  if (voiceProvider() !== 'fishaudio') throw badRequest('Pasting a voice ID is supported for Fish Audio (set FISH_API_KEY)');
-  const voice = await getFishVoice(voiceId.trim());
+  const provider = voiceProvider();
+  if (!provider) throw badRequest('No voice provider configured (ELEVENLABS_API_KEY or FISH_API_KEY)');
+  const voice = await lookupExternalVoice(provider, voiceId.trim());
   // a pasted voice belongs to the user's Fish account: Ustaad never deletes it (voiceExternal)
   const videoOk = a.avatarProvider !== 'anam' || !!a.anamAvatarId;
   await TeacherAvatar.updateOne(
     { teacherId },
     {
-      voiceProvider: 'fishaudio',
+      voiceProvider: provider,
       voiceId: voice.id,
       voiceExternal: true,
       status: videoOk ? 'ready' : 'failed',
-      statusReason: videoOk ? `Using Fish Audio voice “${voice.title || voice.id}”` : a.statusReason,
+      statusReason: videoOk ? `Using ${provider === 'elevenlabs' ? 'ElevenLabs' : 'Fish Audio'} voice “${voice.title || voice.id}”` : a.statusReason,
     },
   );
   return TeacherAvatar.findOne({ teacherId }).lean();

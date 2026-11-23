@@ -41,8 +41,11 @@ const schema = z.object({
   FISH_API_KEY: optional,
   FISH_TTS_MODEL: z.string().default('s2.1-pro-free'),
   FISH_DEFAULT_VOICE_ID: optional,
-  /** fishaudio | cartesia | auto (auto prefers Fish Audio, then Cartesia) */
-  VOICE_PROVIDER: z.enum(['auto', 'fishaudio', 'cartesia']).default('auto'),
+  ELEVENLABS_API_KEY: optional,
+  ELEVENLABS_TTS_MODEL: z.string().default('eleven_flash_v2_5'),
+  ELEVENLABS_DEFAULT_VOICE_ID: optional,
+  /** elevenlabs | fishaudio | cartesia | auto (auto prefers ElevenLabs, then Fish Audio, then Cartesia) */
+  VOICE_PROVIDER: z.enum(['auto', 'elevenlabs', 'fishaudio', 'cartesia']).default('auto'),
   CARTESIA_API_KEY: optional,
   CARTESIA_DEFAULT_VOICE_ID: optional,
   CARTESIA_VERSION: z.string().default('2026-08-14'),
@@ -92,6 +95,7 @@ export function configured() {
     anam: Boolean(env.ANAM_API_KEY),
     cartesia: Boolean(env.CARTESIA_API_KEY),
     fishaudio: Boolean(env.FISH_API_KEY),
+    elevenlabs: Boolean(env.ELEVENLABS_API_KEY),
     n8n: Boolean(env.N8N_BASE_URL),
     youtube: Boolean(env.YOUTUBE_API_KEY),
     email: Boolean(env.RESEND_API_KEY),
@@ -110,21 +114,23 @@ export const ENV_HINT: Record<ServiceName, string> = {
   anam: 'ANAM_API_KEY',
   cartesia: 'CARTESIA_API_KEY',
   fishaudio: 'FISH_API_KEY',
+  elevenlabs: 'ELEVENLABS_API_KEY',
   n8n: 'N8N_BASE_URL',
   youtube: 'YOUTUBE_API_KEY',
   email: 'RESEND_API_KEY',
   googleOAuth: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET',
 };
 
-export type VoiceProvider = 'fishaudio' | 'cartesia';
+export type VoiceProvider = 'elevenlabs' | 'fishaudio' | 'cartesia';
 export type AvatarProvider = 'anam' | 'lemonslice';
 
 /** Voice-clone provider in use (null = none configured → stock voice). */
 export function voiceProvider(): VoiceProvider | null {
   const c = configured();
+  if (env.VOICE_PROVIDER === 'elevenlabs') return c.elevenlabs ? 'elevenlabs' : null;
   if (env.VOICE_PROVIDER === 'fishaudio') return c.fishaudio ? 'fishaudio' : null;
   if (env.VOICE_PROVIDER === 'cartesia') return c.cartesia ? 'cartesia' : null;
-  return c.fishaudio ? 'fishaudio' : c.cartesia ? 'cartesia' : null;
+  return c.elevenlabs ? 'elevenlabs' : c.fishaudio ? 'fishaudio' : c.cartesia ? 'cartesia' : null;
 }
 
 /** Talking-avatar video provider in use (null = voice-only lessons). */

@@ -20,6 +20,7 @@
     "@livekit/agents": "^1.10.1",
     "@livekit/agents-plugin-anam": "^1.10.1",
     "@livekit/agents-plugin-cartesia": "^1.10.1",
+    "@livekit/agents-plugin-elevenlabs": "^1.10.1",
     "@livekit/agents-plugin-fishaudio": "^1.10.1",
     "@livekit/agents-plugin-google": "^1.10.1",
     "@livekit/agents-plugin-lemonslice": "^1.10.1",
