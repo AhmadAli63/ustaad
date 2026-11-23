@@ -3,16 +3,16 @@
 Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continues from the first unticked item.
 
 ## Phase 0: Scaffold
-- [ ] pnpm monorepo (apps/web, apps/api, apps/agent [standalone], packages/shared)
-- [ ] ESLint + Prettier + Vitest
-- [ ] `.env.example`, `.gitignore`
-- [ ] docker-compose (atlas-local + n8n)
-- [ ] `scripts/setup-indexes.ts`
-- [ ] API health endpoint (db, vector index, per-service configured flags)
-- [ ] Next.js web app boots on :3000
-- [ ] Agent package skeleton (builds on its own)
-- [ ] README skeleton
-- [ ] Quality gate + commit
+- [x] pnpm monorepo (apps/web, apps/api, apps/agent [standalone], packages/shared)
+- [x] ESLint + Prettier + Vitest
+- [x] `.env.example`, `.gitignore`
+- [x] docker-compose (atlas-local + n8n)
+- [x] `scripts/setup-indexes.ts`
+- [x] API health endpoint (db, vector index, per-service configured flags)
+- [x] Next.js web app boots on :3000
+- [x] Agent package skeleton (builds on its own)
+- [x] README skeleton
+- [x] Quality gate + commit
 
 ## Phase 1: Auth, hierarchy, onboarding, materials
 - [ ] Mongoose models (all of Section 4)
