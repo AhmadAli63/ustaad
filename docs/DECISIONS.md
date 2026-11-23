@@ -16,3 +16,12 @@ One line each: decision — reason.
 - Moderators with an empty `moderatorOfOfferingIds` moderate their whole university — simplest default for the pilot.
 - Seed + ingestion handle synthetic sample material via `Material.inlineText` (no file storage needed).
 - `scripts/*.ts` import API source by relative path (no separate package) — third-party deps resolve from `apps/api/node_modules`.
+- AI SDK v7: structured output via `generateText({ output: Output.object({ schema }) })` (generateObject still exists but the unified API is the current path). Default models when `LLM_MODEL` is empty: `gemini-flash-latest` / `gpt-5.6`; embeddings `gemini-embedding-001` / `text-embedding-3-small`.
+- Scanned PDFs: if any page has <60 chars of text, the whole PDF is sent to the vision model as a file part for transcription (Gemini and OpenAI accept PDFs natively) — avoids a native canvas dependency for page rendering.
+- HEIC photos: converted with sharp when the bundled libvips can decode them; otherwise sent raw to the vision model.
+- `$vectorSearch` cosine scores are normalised `(1+cos)/2`; thresholds (0.88 similar, 0.97 duplicate) are applied to the de-normalised cosine.
+- Without Atlas Search (plain mongod), vector search falls back to in-memory cosine over the filtered chunks (≤3000) and keyword search to `$text` — dev-only safety net; atlas-local and Atlas use the real indexes.
+- Embeddings are L2-normalised and include the chunk's topics as a prefix (`topics\ntext`) to sharpen topic queries.
+- Seeding without AI keys still produces chunks (rule-based question split + keyword topic matching), no embeddings; `pnpm seed --reingest` redoes them once keys are added.
+- Chart bar colour `#2F6FAE` instead of brand `#1F4E79` — the navy failed the dataviz validator's lightness/chroma checks for data marks.
+- Text/Markdown materials are previewed by fetching the text (browsers download `text/markdown` in iframes); PDFs/images use an iframe with `frame-ancestors` allowing `WEB_URL`.

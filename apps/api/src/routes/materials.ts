@@ -3,6 +3,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { EXAM_TYPES, MATERIAL_KINDS, materialMetaInput, objectId } from '@ustaad/shared';
+import { env } from '../config/env.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { isStaff, requireAuth } from '../middleware/auth.js';
 import { generalLimiter } from '../middleware/rateLimit.js';
@@ -147,6 +148,9 @@ materialsRouter.get('/materials/:id', requireAuth, async (req, res) => {
 /** Redirects to a short-lived signed URL, or streams the file for local storage / inline sample text. */
 materialsRouter.get('/materials/:id/file', requireAuth, async (req, res) => {
   const m = await loadVisibleMaterial(String(req.params.id), req.user!, true);
+  // allow the web app to show the file in an <iframe> preview
+  res.removeHeader('X-Frame-Options');
+  res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${env.WEB_URL.split(',').join(' ')}`);
   if (m.inlineText && !m.filePublicId) {
     res.type('text/markdown').send(m.inlineText);
     return;

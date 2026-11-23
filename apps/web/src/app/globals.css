@@ -12,6 +12,7 @@
   --color-card: #ffffff;
   --color-danger: #b42318;
   --color-success: #12715b;
+  --color-chart: #2f6fae; /* validated data-mark blue (dataviz validator, light surface) */
   --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
   --radius-lg: 0.75rem;
 }

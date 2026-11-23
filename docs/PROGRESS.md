@@ -30,17 +30,17 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Quality gate + commit
 
 ## Phase 2: Ingestion + semantic search (50% milestone)
-- [ ] Embeddings service (AI SDK embedMany, batching, retry)
-- [ ] Text extraction (PDF/unpdf, OCR via vision LLM, DOCX/mammoth, PPTX/jszip, images/sharp, txt/md)
-- [ ] Classification + splitting (questions / heading-aware chunks)
-- [ ] Duplicate check, pending_review/auto-approve, notify moderators
-- [ ] Vector + text indexes (setup-indexes)
-- [ ] Hybrid search with RRF + intent parser
-- [ ] Similar questions + topic frequency
-- [ ] Search UI + Exam Prep chart
-- [ ] Unit tests (RRF, intent parser, chunker)
-- [ ] docs/DEMO-50.md
-- [ ] Quality gate + commit
+- [x] Embeddings service (AI SDK embedMany, batching, retry)
+- [x] Text extraction (PDF/unpdf, OCR via vision LLM, DOCX/mammoth, PPTX/jszip, images/sharp, txt/md)
+- [x] Classification + splitting (questions / heading-aware chunks)
+- [x] Duplicate check, pending_review/auto-approve, notify moderators
+- [x] Vector + text indexes (setup-indexes)
+- [x] Hybrid search with RRF + intent parser
+- [x] Similar questions + topic frequency
+- [x] Search UI + Exam Prep chart
+- [x] Unit tests (RRF, intent parser, chunker)
+- [x] docs/DEMO-50.md
+- [x] Quality gate + commit
 
 ## Phase 3: AI tutor
 - [ ] Threads + messages models/routes

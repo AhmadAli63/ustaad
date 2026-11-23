@@ -1,7 +1,7 @@
 'use client';
 import { Download, FileText, Upload } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EXAM_TYPES, LABELS, MATERIAL_KINDS } from '@ustaad/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -86,7 +86,9 @@ export function MaterialPreview({ m }: { m: Material }) {
         <div className="mt-3 flex flex-wrap gap-1">{m.topics.map((t) => <Badge key={t}>{t}</Badge>)}</div>
       )}
       <div className="mt-4 h-[28rem] overflow-hidden rounded-lg border border-line bg-paper">
-        {m.mimeType === 'application/pdf' || m.mimeType.startsWith('image/') || m.mimeType.startsWith('text/') ? (
+        {m.mimeType.startsWith('text/') ? (
+          <TextPreview url={fileUrl} />
+        ) : m.mimeType === 'application/pdf' || m.mimeType.startsWith('image/') ? (
           <iframe title={m.title} src={fileUrl} className="size-full bg-white" />
         ) : (
           <div className="grid size-full place-items-center text-sm text-muted">Preview not available for this file type. Use “Open”.</div>
@@ -94,4 +96,21 @@ export function MaterialPreview({ m }: { m: Material }) {
       </div>
     </div>
   );
+}
+
+function TextPreview({ url }: { url: string }) {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setText(null);
+    fetch(url, { credentials: 'include' })
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then((t) => live && setText(t))
+      .catch(() => live && setText('Could not load this file.'));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (text === null) return <LoadingBlock />;
+  return <pre className="size-full overflow-auto whitespace-pre-wrap bg-white p-4 font-sans text-sm leading-relaxed">{text}</pre>;
 }

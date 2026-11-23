@@ -1,16 +1,19 @@
 'use client';
 import { TabsContent } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/ui/states';
+import { SearchPanel } from '@/components/search/search-panel';
 import type { Hub } from '@/app/courses/[offeringId]/page';
+import { ExamPrepTab } from './exam-prep-tab';
 
-/** Tabs filled in by later phases (search, tutor, live lesson, resources, exam prep). */
-export function CourseTabs({ hub: _hub }: { hub: Hub }) {
+/** Course hub tabs beyond Materials/Teacher. */
+export function CourseTabs({ hub }: { hub: Hub }) {
+  const scope = { offeringId: hub.offering._id, courseId: hub.course._id, teacherId: hub.teacher._id };
   return (
     <>
-      {['search', 'tutor', 'lesson', 'resources', 'exam'].map((t) => (
-        <TabsContent key={t} value={t}>
-          <EmptyState title="Coming soon" />
-        </TabsContent>
+      <TabsContent value="search"><SearchPanel offering={scope} /></TabsContent>
+      <TabsContent value="exam"><ExamPrepTab offeringId={hub.offering._id} /></TabsContent>
+      {['tutor', 'lesson', 'resources'].map((t) => (
+        <TabsContent key={t} value={t}><EmptyState title="Coming soon" /></TabsContent>
       ))}
     </>
   );

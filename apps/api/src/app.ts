@@ -15,6 +15,7 @@ import { moderationRouter } from './routes/moderation.js';
 import { adminRouter } from './routes/admin.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { internalRouter } from './routes/internal.js';
+import { searchRouter } from './routes/search.js';
 
 export function createApp() {
   const app = express();
@@ -28,7 +29,7 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api', loadUser);
   app.use('/api/auth', authRouter);
-  app.use('/api', catalogRouter, materialsRouter, moderationRouter, adminRouter, notificationsRouter);
+  app.use('/api', catalogRouter, materialsRouter, moderationRouter, adminRouter, notificationsRouter, searchRouter);
 
   app.use('/internal', express.json({ limit: '2mb' }), internalRouter);
 
