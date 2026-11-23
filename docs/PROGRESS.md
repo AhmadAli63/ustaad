@@ -43,12 +43,12 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Quality gate + commit
 
 ## Phase 3: AI tutor
-- [ ] Threads + messages models/routes
-- [ ] Streaming chat endpoint with tools (searchMaterial, getTopicFrequency, createQuiz)
-- [ ] Mode prompts + citations
-- [ ] Daily limit
-- [ ] Tutor UI with citation chips + inline quiz + QuizAttempt save
-- [ ] Quality gate + commit
+- [x] Threads + messages models/routes
+- [x] Streaming chat endpoint with tools (searchMaterial, getTopicFrequency, createQuiz)
+- [x] Mode prompts + citations
+- [x] Daily limit
+- [x] Tutor UI with citation chips + inline quiz + QuizAttempt save
+- [x] Quality gate + commit
 
 ## Phase 4: AI Teacher live lessons
 - [ ] Avatar setup API (photo via sharp, voice to Cartesia clone, consent v1, test voice, withdraw)

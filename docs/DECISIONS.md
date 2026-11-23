@@ -25,3 +25,7 @@ One line each: decision — reason.
 - Seeding without AI keys still produces chunks (rule-based question split + keyword topic matching), no embeddings; `pnpm seed --reingest` redoes them once keys are added.
 - Chart bar colour `#2F6FAE` instead of brand `#1F4E79` — the navy failed the dataviz validator's lightness/chroma checks for data marks.
 - Text/Markdown materials are previewed by fetching the text (browsers download `text/markdown` in iframes); PDFs/images use an iframe with `frame-ancestors` allowing `WEB_URL`.
+- Tutor client sends only the newest message (`prepareSendMessagesRequest`); the server rebuilds history from MongoDB — smaller requests and the DB stays the source of truth.
+- Citations: every chunk returned by `searchMaterial` is tracked; the assistant message stores the ones actually cited as `[Label]` in its text (all retrieved if none were cited) and the stream sends them as `finish` message metadata.
+- Quiz MCQs are auto-graded client-side; short answers count as correct only on a near-exact match, and the answers are sent back to the tutor to grade and explain.
+- `TUTOR_DAILY_MESSAGES` (default 60) counts user messages since local midnight.
