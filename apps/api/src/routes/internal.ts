@@ -7,6 +7,9 @@ import { notify } from '../services/notifications.js';
 import { User } from '../models/index.js';
 import { hybridSearch } from '../services/search.js';
 import { ingestMaterial } from '../workflows/ingest.js';
+import { buildPlan, replanSweep } from '../workflows/plan.js';
+import { rankResources } from '../workflows/rankResources.js';
+import { weeklyReport } from '../workflows/weeklyReport.js';
 import { runWorkflow, type Trigger } from '../workflows/run.js';
 import { internalLessonsRouter } from './internal-lessons.js';
 
@@ -24,6 +27,28 @@ internalRouter.get('/ping', (_req, res) => {
 internalRouter.post('/workflows/ingest/:materialId', async (req, res) => {
   const id = objectId.parse(req.params.materialId);
   const r = await runWorkflow('ingest', triggerOf(req), { materialId: id }, () => ingestMaterial(id), `ingest:${id}`);
+  res.status(r.status === 'error' ? 500 : 200).json(r);
+});
+
+internalRouter.post('/workflows/plan/:userId', async (req, res) => {
+  const id = objectId.parse(req.params.userId);
+  const { reason } = body(req, z.object({ reason: z.enum(['onboarding', 'profile_change', 'rebalance', 'manual']).default('manual') }));
+  const r = await runWorkflow('plan', triggerOf(req), { userId: id, reason }, () => buildPlan(id, reason), `plan:${id}`);
+  res.status(r.status === 'error' ? 500 : 200).json(r);
+});
+
+internalRouter.post('/workflows/replan-sweep', async (req, res) => {
+  const r = await runWorkflow('plan', triggerOf(req), { sweep: true }, () => replanSweep(), 'replan-sweep');
+  res.status(r.status === 'error' ? 500 : 200).json(r);
+});
+
+internalRouter.post('/workflows/rank-resources', async (req, res) => {
+  const r = await runWorkflow('rank', triggerOf(req), {}, () => rankResources(), 'rank');
+  res.status(r.status === 'error' ? 500 : 200).json(r);
+});
+
+internalRouter.post('/workflows/weekly-report', async (req, res) => {
+  const r = await runWorkflow('weekly_report', triggerOf(req), {}, () => weeklyReport(), 'weekly-report');
   res.status(r.status === 'error' ? 500 : 200).json(r);
 });
 

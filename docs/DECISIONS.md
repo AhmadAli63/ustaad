@@ -39,3 +39,11 @@ One line each: decision — reason.
 - Voice-only for teachers without a ready avatar is an admin setting (`Setting lessons.allowVoiceOnlyWithoutAvatar`, default from `LESSON_ALLOW_VOICE_ONLY_WITHOUT_AVATAR`, default off) — the plan's "admin setting; default disabled".
 - Teacher accounts are linked to `Teacher` records via `Teacher.userId` (admin sets it); `/teacher/avatar` resolves the logged-in teacher through it.
 - Lesson safety sweep runs every minute in the API process (moved into the scheduler in Phase 5).
+- n8n 2.x: workflows are activated with `n8n publish:workflow` (`update:workflow --active` is deprecated). Scheduled workflows also get a Manual Trigger ("Run now") because `n8n execute` cannot start from a Schedule trigger; CLI runs need `N8N_RUNNERS_BROKER_PORT` set to a free port while the main n8n is up.
+- n8n HTTP nodes use `neverError` + an IF on `$json.status !== 'ok'` → `/internal/notify-admins`, so failures surface as admin notifications and the WorkflowRun keeps the error.
+- Workflow idempotency: `runWorkflow` skips a duplicate while a run with the same key (`ingest:<id>`, `plan:<user>`, …) is still running (≤10 min); ingestion itself deletes and rebuilds a material's chunks, so retries are safe.
+- Plan regeneration keeps sessions already marked done/skipped this week and only plans the remaining days (budget scaled to the preferred days left); totals are trimmed so they never exceed weekly hours.
+- Plan content: deterministic heuristic (missed → frequent-and-uncovered → weak → syllabus) is always computed; the LLM may refine topics/resources/reasons but only ids from the candidate lists are accepted.
+- Resource "starts" are recorded when a student opens a resource (`POST /resources/:id/start`); completion rate = completions / starts.
+- Resource quiz uplift compares students' average quiz score on the resource's topics (QuizAttempt.topic) for completers vs non-completers, requiring ≥3 students on each side.
+- Lesson safety sweep moved into the node-cron scheduler (always on); nightly/weekly cron jobs only run when `N8N_BASE_URL` is empty.

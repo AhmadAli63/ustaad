@@ -18,6 +18,7 @@ import {
   syncModelIndexes,
 } from '../apps/api/src/models/index.js';
 import { ingestMaterial } from '../apps/api/src/workflows/ingest.js';
+import { discoverResources } from '../apps/api/src/workflows/rankResources.js';
 import { approveMaterial } from '../apps/api/src/routes/moderation.js';
 import * as data from './seed-data.js';
 import { sampleMaterials } from './sample-content.js';
@@ -112,6 +113,11 @@ async function main() {
       title: `${topic}: add link`, source: 'seed', placeholder: true,
     });
   }
+
+  if (configured().youtube) {
+    const d = await discoverResources();
+    console.log(`  ✓ YouTube discovery: ${d.added} playlists from ${d.searches} searches`);
+  } else console.warn('⚠ YOUTUBE_API_KEY missing: resources are placeholders marked "add link".');
 
   console.log('\nSeed complete.');
   console.log(`  University: ${uni.name}`);

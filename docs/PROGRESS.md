@@ -63,14 +63,14 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [ ] **Unverified:** end-to-end run with real LiveKit/LemonSlice/Cartesia keys (no keys in this environment) — run docs/MANUAL-TESTS.md
 
 ## Phase 5: Automation, plans, resources, reports
-- [ ] n8n workflow JSON (ingest, plan, nightly, weekly-report) + import verification
-- [ ] node-cron fallback scheduler
-- [ ] Plan allocation (deterministic, tested) + LLM content + replan sweep
-- [ ] Resource discovery (YouTube) + ranking formula (tested)
-- [ ] Weekly report (email/console + notification)
-- [ ] Notifications routes/UI
-- [ ] /plan page, Resources tab, WorkflowRun admin table
-- [ ] Quality gate + commit
+- [x] n8n workflow JSON (ingest, plan, nightly, weekly-report) + import verification
+- [x] node-cron fallback scheduler
+- [x] Plan allocation (deterministic, tested) + LLM content + replan sweep
+- [x] Resource discovery (YouTube) + ranking formula (tested)
+- [x] Weekly report (email/console + notification)
+- [x] Notifications routes/UI
+- [x] /plan page, Resources tab, WorkflowRun admin table
+- [x] Quality gate + commit
 
 ## Phase 6: Polish, tests, deploy
 - [ ] Empty/loading/error states, rate limits

@@ -71,3 +71,37 @@ lk agent deploy                 # later releases
 `USTAAD_API_URL` must be reachable from LiveKit Cloud (your Render URL, or a tunnel in development).
 Fallbacks: no LemonSlice key or no photo → voice-only lesson; no cloned voice → `CARTESIA_DEFAULT_VOICE_ID`;
 no Cartesia key → LiveKit Inference stock voice. See [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).
+
+## Workflow automation (n8n)
+
+n8n triggers and schedules the workflows; the API does the work at `/internal/workflows/*` (guarded by
+`x-internal-key`). Every run is logged as a `WorkflowRun` (Admin → Workflow runs).
+
+| File | Trigger | Calls |
+|---|---|---|
+| `ustaad-ingest.json` | Webhook `POST /webhook/ustaad-ingest` (API calls it after an upload) | `/internal/workflows/ingest/:materialId` (5 min timeout, 3 tries) → notify admins on failure |
+| `ustaad-plan.json` | Webhook `POST /webhook/ustaad-plan` | `/internal/workflows/plan/:userId` |
+| `ustaad-nightly.json` | Daily 02:00 Asia/Karachi (+ "Run now") | rank-resources → replan-sweep |
+| `ustaad-weekly-report.json` | Sunday 18:00 (+ "Run now") | weekly-report |
+
+Set up once:
+
+```bash
+docker compose up -d n8n                       # http://localhost:5678 — create the owner account on first visit
+for f in ustaad-ingest ustaad-plan ustaad-nightly ustaad-weekly-report; do
+  docker compose exec n8n n8n import:workflow --input=/workflows/$f.json
+done
+for id in UstaadIngest0001 UstaadPlan000001 UstaadNightly001 UstaadWeekly0001; do
+  docker compose exec n8n n8n publish:workflow --id=$id
+done
+docker compose restart n8n
+```
+
+The container gets `USTAAD_API_URL` (default `http://host.docker.internal:4000`) and `INTERNAL_API_KEY` from
+your shell/`.env`; they must match the API's `INTERNAL_API_KEY`. Run a scheduled workflow on demand from the n8n
+editor ("Run now" node), or from the CLI:
+`docker compose exec -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id=UstaadNightly001`.
+
+**Without n8n:** leave `N8N_BASE_URL` empty and the API runs the same jobs in-process with `node-cron`
+(nightly 02:00, Sunday 18:00) and handles upload/plan triggers directly. If n8n is configured but unreachable,
+the API falls back to running the workflow in-process.

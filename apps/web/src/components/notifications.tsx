@@ -29,7 +29,7 @@ export function NotificationsCard() {
               const inner = (
                 <>
                   <p className={cn('text-sm', !n.read && 'font-semibold text-navy')}>{n.title}</p>
-                  {n.body && <p className="text-xs text-muted">{n.body}</p>}
+                  {n.body && <p className="whitespace-pre-line text-xs text-muted">{n.body}</p>}
                   <p className="text-[11px] text-muted">{formatDate(n.createdAt, { hour: '2-digit', minute: '2-digit' })}</p>
                 </>
               );
