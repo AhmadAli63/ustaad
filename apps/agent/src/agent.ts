@@ -140,7 +140,7 @@ export default defineAgent({
     await postEvent(lc.lessonId, { type: 'started', payload: {} });
     session.generateReply({
       userInput: `${CUE} ${lc.student.name} has joined and is ready to start.`,
-      instructions: `Greet ${lc.student.name} by name, say the topic "${lc.topic}" and a 3-part plan in under 20 seconds, then begin part 1 by calling writeOnBoard.`,
+      instructions: `Greet ${lc.student.name} by name in one sentence, say today's topic is "${lc.topic}", then ask what they already know or find confusing about it. Keep it under 10 seconds and wait for the answer.`,
     });
 
     // ---- timers & cost guards
@@ -153,7 +153,7 @@ export default defineAgent({
           userInput: `${CUE} The lesson timer says about one minute is left.`,
           instructions: state.quizRecorded
             ? 'Time is almost up. Summarise in 3 sentences, suggest 2 next topics and call endLesson.'
-            : 'About one minute left. Ask one quick oral question (use giveQuiz with 2 questions if you have not), then summarise and call endLesson.',
+            : 'About one minute left. First reply to whatever the student just said. Then call giveQuiz with 2 short questions if you have not, ask them one at a time, then summarise in 2 sentences and call endLesson.',
         });
       },
       Math.max(30_000, (maxMinutes - 1) * 60_000),
