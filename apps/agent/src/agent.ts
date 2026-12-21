@@ -24,7 +24,7 @@ function makeLLM() {
     return new openai.LLM({ model: config.AGENT_LLM_MODEL ?? 'gpt-5.6', apiKey: config.OPENAI_API_KEY });
   }
   if (config.GOOGLE_API_KEY) {
-    return new google.LLM({ model: config.AGENT_LLM_MODEL ?? 'gemini-flash-latest', apiKey: config.GOOGLE_API_KEY });
+    return new google.LLM({ model: config.AGENT_LLM_MODEL ?? 'gemini-3.1-flash-lite', apiKey: config.GOOGLE_API_KEY });
   }
   // no own key: use LiveKit Inference (spends the plan's inference credit)
   log().warn('No GOOGLE_API_KEY/OPENAI_API_KEY: using LiveKit Inference LLM');
