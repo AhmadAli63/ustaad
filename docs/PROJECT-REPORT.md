@@ -20,7 +20,7 @@ a copy of their voice.
 
 ## 3. GitHub Repository Link
 
-______________ (public repository)
+https://github.com/AhmadAli63/ustaad (public repository)
 
 ## 4. Project Demonstration Video and Thumbnail
 
@@ -41,7 +41,7 @@ ______________ (public repository)
 
 ```bash
 # 1. Get the code
-git clone https://github.com/<user>/ustaad.git
+git clone https://github.com/AhmadAli63/ustaad.git
 cd ustaad
 
 # 2. Environment files: copy the examples, then fill in your keys
