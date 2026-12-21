@@ -1,5 +1,5 @@
 'use client';
-import { AlertTriangle, ImagePlus, Trash2, Volume2 } from 'lucide-react';
+import { AlertTriangle, ImagePlus, RotateCw, Trash2, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { CONSENT_VERSION, consentStatement } from '@ustaad/shared';
@@ -15,7 +15,7 @@ import { formatDate } from '@/lib/utils';
 import { VoiceRecorder } from './voice-recorder';
 
 type AvatarInfo = {
-  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; voiceId?: string; voiceProvider?: string; voiceReference?: boolean; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string;
+  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; voiceId?: string; voiceProvider?: string; voiceReference?: boolean; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string; hasVoiceSample?: boolean;
   consent?: { given: boolean; onBehalf: boolean; statementText: string; at: string };
 };
 type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'elevenlabs' | 'fishaudio' | 'cartesia' | null; video: 'anam' | 'lemonslice' | null; fishReference?: boolean } };
@@ -47,11 +47,16 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
   const a = data.avatar;
   const photoUrl = photo ? URL.createObjectURL(photo) : null;
 
-  async function submit() {
-    if (!photo || !voice) return;
+  const live = a.status !== 'withdrawn' && a.status !== 'none' && !!a.consent?.given;
+  const storedPhoto = live && !!a.photoUrl;
+  const storedVoice = live && !!a.hasVoiceSample;
+  const canSave = (!!photo || !!voice) && (!!photo || storedPhoto) && (!!voice || storedVoice) && agreed && !busy;
+
+  async function submit(retry = false) {
+    if (!retry && !canSave) return;
     const fd = new FormData();
-    fd.set('photo', photo);
-    fd.set('voiceSample', voice, voice instanceof File ? voice.name : `voice.${voice.type.includes('ogg') ? 'ogg' : 'webm'}`);
+    if (!retry && photo) fd.set('photo', photo);
+    if (!retry && voice) fd.set('voiceSample', voice, voice instanceof File ? voice.name : `voice.${voice.type.includes('ogg') ? 'ogg' : 'webm'}`);
     fd.set('consent', String(agreed));
     fd.set('statementVersion', CONSENT_VERSION);
     fd.set('statementText', statement);
@@ -60,7 +65,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
     setSubmitError(null);
     try {
       await api(endpoint, { method: 'POST', body: fd });
-      toast.success('Avatar saved');
+      toast.success(retry ? 'Retried' : 'Avatar saved');
       setPhoto(null);
       setVoice(null);
       setAgreed(false);
@@ -169,6 +174,9 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
             </div>
           )}
           <div className="flex flex-wrap gap-2">
+            {a.status === 'failed' && storedPhoto && storedVoice && (
+              <Button size="sm" variant="accent" disabled={busy} onClick={() => submit(true)}><RotateCw /> {busy ? 'Retrying…' : 'Retry'}</Button>
+            )}
             {a.status === 'ready' && <Button size="sm" variant="outline" onClick={testVoice}><Volume2 /> Test voice</Button>}
             {['ready', 'failed', 'processing'].includes(a.status) && <Button size="sm" variant="danger" onClick={withdraw}><Trash2 /> Withdraw</Button>}
           </div>
@@ -191,7 +199,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           )}
 
           <section>
-            <h3 className="mb-2 font-semibold text-navy">1. Photo</h3>
+            <h3 className="mb-2 font-semibold text-navy">1. Photo{storedPhoto && <span className="ml-2 text-xs font-normal text-muted">(optional: leave empty to keep the current photo)</span>}</h3>
             <div className="flex flex-wrap gap-4">
               <div className="relative grid h-[280px] w-[184px] place-items-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-paper">
                 {photoUrl ? (
@@ -226,7 +234,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           </section>
 
           <section>
-            <h3 className="mb-2 font-semibold text-navy">2. Voice sample (20–30 seconds)</h3>
+            <h3 className="mb-2 font-semibold text-navy">2. Voice sample (20–30 seconds){storedVoice && <span className="ml-2 text-xs font-normal text-muted">(optional: leave empty to keep the current sample)</span>}</h3>
             <p className="mb-2 text-sm text-muted">Read this paragraph at a normal teaching pace in a quiet room.</p>
             <VoiceRecorder value={voice} onChange={setVoice} />
           </section>
@@ -241,7 +249,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           </section>
 
           {!!submitError && <ApiErrorView error={submitError} />}
-          <Button variant="accent" size="lg" disabled={!photo || !voice || !agreed || busy} onClick={submit}>
+          <Button variant="accent" size="lg" disabled={!canSave} onClick={() => submit()}>
             {busy ? 'Uploading & cloning voice…' : 'Save AI Teacher'}
           </Button>
         </CardContent>

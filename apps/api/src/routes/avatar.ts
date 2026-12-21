@@ -49,116 +49,148 @@ async function teacherForUser(userId: Types.ObjectId) {
 function publicAvatar(a: Record<string, unknown> | null) {
   if (!a) return { status: 'none' };
   const { voiceSamplePublicId: _v, photoPublicId: _p, voiceSampleUrl: _vu, ...rest } = a;
-  return rest;
+  return { ...rest, hasVoiceSample: !!a.voiceSamplePublicId };
 }
 
+const VOICE_FIELDS = ['cartesiaVoiceId', 'voiceProvider', 'voiceId', 'voiceExternal', 'voiceReference', 'voiceReferenceText'] as const;
+const REFERENCE_NOTE = 'Voice: Fish Audio copies the voice from the sample on every lesson (free, no clone needed)';
+
+/**
+ * Create or update a teacher's avatar. Either file may be left out when one is already stored: only the parts that
+ * changed (or that failed last time) are redone, so a failed video avatar doesn't mean re-recording the voice.
+ * With no files at all it is a retry of whatever isn't working yet, under the consent already on record.
+ */
 async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) {
   const files = req.files as Record<string, Express.Multer.File[]> | undefined;
   const photo = files?.photo?.[0];
   const voice = files?.voiceSample?.[0];
-  const consent = validateConsent(req.body, teacher.name, onBehalf);
-  if (!consent.ok) throw badRequest(consent.reason, 'consent_required');
-  if (!photo || !voice) throw badRequest('Both a photo and a voice sample are required', 'files_required');
-  if (photo.size > PHOTO_MAX) throw badRequest('Photo must be 8 MB or smaller', 'too_large');
+  const previous = await TeacherAvatar.findOne({ teacherId: teacher._id }).lean();
+  const stored = previous && previous.status !== 'withdrawn' && previous.consent?.given ? previous : null;
+  const retry = !photo && !voice;
+
+  let consent: { text: string } | null = null;
+  if (retry) {
+    if (!stored?.photoPublicId || !stored.voiceSamplePublicId) throw badRequest('Both a photo and a voice sample are required', 'files_required');
+  } else {
+    const c = validateConsent(req.body, teacher.name, onBehalf);
+    if (!c.ok) throw badRequest(c.reason, 'consent_required');
+    consent = c;
+    if (!photo && !stored?.photoPublicId) throw badRequest('A photo is required', 'files_required');
+    if (!voice && !stored?.voiceSamplePublicId) throw badRequest('A voice sample is required', 'files_required');
+  }
+  if (photo && photo.size > PHOTO_MAX) throw badRequest('Photo must be 8 MB or smaller', 'too_large');
   if (!configured().cloudinary) throw notConfigured('cloudinary');
 
-  // strip EXIF (sharp drops metadata by default), fix orientation, cap height at 1024 px
-  const cleanPhoto = await sharp(photo.buffer).rotate().resize({ height: 1024, withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
-  const previous = await TeacherAvatar.findOne({ teacherId: teacher._id }).lean();
+  const video = avatarProvider();
+  const voiceWorks = !!(stored && (stored.voiceReference || stored.voiceId || stored.cartesiaVoiceId));
+  const videoWorks = !!stored && (video === 'anam' ? !!stored.anamAvatarId : true);
+  const redoVoice = !!voice || !voiceWorks;
+  const redoVideo = !!photo || !videoWorks;
 
-  const storedPhoto = await putFile(cleanPhoto, { folder: `avatars/${teacher._id}`, filename: 'photo.jpg', mimeType: 'image/jpeg', visibility: 'public' });
-  const voiceMime = voice.mimetype.split(';')[0]!;
-  const storedVoice = await putFile(voice.buffer, { folder: `avatars/${teacher._id}`, filename: voice.originalname || 'voice.webm', mimeType: voiceMime, visibility: 'private' });
+  const set: Record<string, unknown> = { status: 'processing', withdrawnAt: undefined };
+  const unset: Record<string, 1> = { statusReason: 1 };
 
-  await TeacherAvatar.updateOne(
-    { teacherId: teacher._id },
-    {
-      $set: {
-        status: 'processing',
-        statusReason: undefined,
-        photoUrl: storedPhoto.url,
-        photoPublicId: storedPhoto.publicId,
-        voiceSampleUrl: storedVoice.url,
-        voiceSamplePublicId: storedVoice.publicId,
-        cartesiaVoiceId: undefined,
-        voiceProvider: undefined,
-        voiceId: undefined,
-        voiceExternal: undefined,
-        voiceReference: undefined,
-        voiceReferenceText: undefined,
-        avatarProvider: undefined,
-        anamAvatarId: undefined,
-        withdrawnAt: undefined,
-        consent: {
-          given: true,
-          givenByUserId: req.user!._id,
-          onBehalf,
-          statementVersion: CONSENT_VERSION,
-          statementText: consent.text,
-          at: new Date(),
-          ip: req.ip,
-        },
-      },
-    },
-    { upsert: true },
-  );
+  // photo: strip EXIF (sharp drops metadata by default), fix orientation, cap height at 1024 px
+  let photoBuffer: Buffer | null = null;
+  let photoUrl = stored?.photoUrl;
+  if (photo) {
+    photoBuffer = await sharp(photo.buffer).rotate().resize({ height: 1024, withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
+    const p = await putFile(photoBuffer, { folder: `avatars/${teacher._id}`, filename: 'photo.jpg', mimeType: 'image/jpeg', visibility: 'public' });
+    Object.assign(set, { photoUrl: p.url, photoPublicId: p.publicId });
+    photoUrl = p.url;
+  }
+  let voiceBuffer: Buffer | null = voice?.buffer ?? null;
+  let voiceMime = voice ? voice.mimetype.split(';')[0]! : 'audio/webm';
+  let voiceName = voice?.originalname || 'voice.webm';
+  if (voice) {
+    const v = await putFile(voice.buffer, { folder: `avatars/${teacher._id}`, filename: voiceName, mimeType: voiceMime, visibility: 'private' });
+    Object.assign(set, { voiceSampleUrl: v.url, voiceSamplePublicId: v.publicId });
+  }
+  if (redoVoice) for (const f of VOICE_FIELDS) unset[f] = 1;
+  if (redoVideo) Object.assign(unset, { avatarProvider: 1, anamAvatarId: 1 });
+  if (consent) {
+    set.consent = {
+      given: true,
+      givenByUserId: req.user!._id,
+      onBehalf,
+      statementVersion: CONSENT_VERSION,
+      statementText: consent.text,
+      at: new Date(),
+      ip: req.ip,
+    };
+  }
+  await TeacherAvatar.updateOne({ teacherId: teacher._id }, { $set: set, $unset: unset }, { upsert: true });
 
-  // clean up the previous set of assets
+  // clean up only what was replaced
   if (previous) {
     await Promise.allSettled([
-      deleteFile(previous.photoPublicId, 'image', 'public'),
-      deleteFile(previous.voiceSamplePublicId, 'video', 'private'),
-      previous.voiceExternal
-        ? Promise.resolve()
-        : deleteTeacherVoice(previous.voiceProvider ?? (previous.cartesiaVoiceId ? 'cartesia' : null), previous.voiceId ?? previous.cartesiaVoiceId),
-      previous.anamAvatarId ? deleteAnamAvatar(previous.anamAvatarId) : Promise.resolve(),
+      photo && previous.photoPublicId ? deleteFile(previous.photoPublicId, 'image', 'public') : Promise.resolve(),
+      voice && previous.voiceSamplePublicId ? deleteFile(previous.voiceSamplePublicId, 'video', 'private') : Promise.resolve(),
+      redoVoice && !previous.voiceExternal
+        ? deleteTeacherVoice(previous.voiceProvider ?? (previous.cartesiaVoiceId ? 'cartesia' : null), previous.voiceId ?? previous.cartesiaVoiceId)
+        : Promise.resolve(),
+      redoVideo && previous.anamAvatarId ? deleteAnamAvatar(previous.anamAvatarId) : Promise.resolve(),
     ]);
   }
 
-  // clone the voice (Fish Audio / Cartesia) and build the video avatar (Anam); LemonSlice needs only the photo URL
   let status: 'ready' | 'failed' = 'ready';
   const notes: string[] = [];
   const update: Record<string, unknown> = {};
-  let cloneError: unknown = null;
-  try {
-    const cloned = await cloneTeacherVoice({ clip: voice.buffer, filename: voice.originalname || 'voice.webm', mimeType: voiceMime, name: `ustaad-${teacher._id}` });
-    if (cloned) Object.assign(update, { voiceProvider: cloned.provider, voiceId: cloned.voiceId });
-    else if (!referenceVoiceAvailable()) notes.push('No voice-clone provider configured (ELEVENLABS_API_KEY or FISH_API_KEY): lessons use a stock voice');
-  } catch (err) {
-    logger.warn({ err }, 'Voice clone failed');
-    cloneError = err;
-  }
-  if (!update.voiceId && referenceVoiceAvailable()) {
-    // free plans can't create clones: use the sample itself as a Fish Audio reference clip (zero-shot)
-    Object.assign(update, { voiceProvider: 'fishaudio', voiceReference: true, voiceReferenceText: await transcribeSample(voice.buffer, voiceMime) });
-    notes.push('Voice: Fish Audio copies the voice from the sample on every lesson (free, no clone needed)');
-  } else if (cloneError) {
-    status = 'failed';
-    notes.push(
-      isCloneLimitError(cloneError)
-        ? "Fish Audio's free API can't create voice clones. Clone the voice for free on fish.audio (website), then paste its voice ID under “Use an existing voice”."
-        : cloneError instanceof Error
-          ? cloneError.message
-          : 'Voice cloning failed',
-    );
-  }
-  const video = avatarProvider();
-  if (video === 'anam') {
-    try {
-      update.anamAvatarId = await createAnamAvatar(photo.buffer, `${teacher.title ?? ''} ${teacher.name}`.trim());
-      update.avatarProvider = 'anam';
-    } catch (err) {
-      logger.error({ err }, 'Anam avatar creation failed');
-      status = 'failed';
-      notes.push(err instanceof Error ? err.message : 'Video avatar creation failed');
+
+  // voice: clone it (ElevenLabs / Fish Audio / Cartesia), or fall back to a Fish Audio reference clip
+  if (redoVoice) {
+    if (!voiceBuffer) {
+      voiceBuffer = await getFileBuffer(stored!.voiceSamplePublicId!, 'video', stored!.voiceSampleUrl ?? undefined);
+      voiceName = stored!.voiceSamplePublicId!.split('/').pop() || voiceName;
+      if (voiceName.endsWith('.ogg')) voiceMime = 'audio/ogg';
     }
-  } else if (video === 'lemonslice') {
-    update.avatarProvider = 'lemonslice';
-  } else {
-    notes.push('No video-avatar provider configured (ANAM_API_KEY or LEMONSLICE_API_KEY): lessons are voice-only with the photo');
+    let cloneError: unknown = null;
+    try {
+      const cloned = await cloneTeacherVoice({ clip: voiceBuffer, filename: voiceName, mimeType: voiceMime, name: `ustaad-${teacher._id}` });
+      if (cloned) Object.assign(update, { voiceProvider: cloned.provider, voiceId: cloned.voiceId });
+      else if (!referenceVoiceAvailable()) notes.push('No voice-clone provider configured (ELEVENLABS_API_KEY or FISH_API_KEY): lessons use a stock voice');
+    } catch (err) {
+      logger.warn({ err }, 'Voice clone failed');
+      cloneError = err;
+    }
+    if (!update.voiceId && referenceVoiceAvailable()) {
+      // free plans can't create clones: use the sample itself as a Fish Audio reference clip (zero-shot)
+      Object.assign(update, { voiceProvider: 'fishaudio', voiceReference: true, voiceReferenceText: await transcribeSample(voiceBuffer, voiceMime) });
+      notes.push(REFERENCE_NOTE);
+    } else if (cloneError) {
+      status = 'failed';
+      notes.push(
+        isCloneLimitError(cloneError)
+          ? "Fish Audio's free API can't create voice clones. Clone the voice for free on fish.audio (website), then paste its voice ID under “Use an existing voice”."
+          : cloneError instanceof Error
+            ? `Voice: ${cloneError.message}`
+            : 'Voice cloning failed',
+      );
+    }
+  } else if (stored?.voiceReference) {
+    notes.push(REFERENCE_NOTE);
+  }
+
+  // video avatar: Anam builds one from the photo; LemonSlice needs only the photo URL
+  if (redoVideo) {
+    if (video === 'anam') {
+      try {
+        if (!photoBuffer) photoBuffer = await getFileBuffer(stored!.photoPublicId!, 'image', stored!.photoUrl ?? undefined);
+        update.anamAvatarId = await createAnamAvatar(photoBuffer, `${teacher.title ?? ''} ${teacher.name}`.trim());
+        update.avatarProvider = 'anam';
+      } catch (err) {
+        logger.error({ err }, 'Anam avatar creation failed');
+        status = 'failed';
+        notes.push(`Video avatar: ${err instanceof Error ? err.message : 'creation failed'}. Press Retry: the photo and voice are kept.`);
+      }
+    } else if (video === 'lemonslice') {
+      update.avatarProvider = 'lemonslice';
+    } else {
+      notes.push('No video-avatar provider configured (ANAM_API_KEY or LEMONSLICE_API_KEY): lessons are voice-only with the photo');
+    }
   }
   await TeacherAvatar.updateOne({ teacherId: teacher._id }, { status, statusReason: notes.join(' · ') || undefined, ...update });
-  await Teacher.updateOne({ _id: teacher._id }, { photoUrl: storedPhoto.url });
+  if (photo) await Teacher.updateOne({ _id: teacher._id }, { photoUrl });
   return TeacherAvatar.findOne({ teacherId: teacher._id }).lean();
 }
 

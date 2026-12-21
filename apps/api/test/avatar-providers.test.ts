@@ -163,4 +163,53 @@ describe('free providers: Fish Audio voice clone + Anam video avatar', () => {
     expect(res.body.avatar.status).toBe('failed');
     expect(res.body.avatar.statusReason).toMatch(/image_unprocessable/);
   });
+
+  it('keeps what worked: Retry redoes only the failed video avatar, and a new photo alone keeps the voice', async () => {
+    vi.mocked(createAvatar).mockRejectedValueOnce(new Error('fetch failed: getaddrinfo ENOTFOUND api.anam.ai'));
+    const w = await makeWorld();
+    const { agent: admin } = await makeUser('admin', w.uni._id);
+    const url = `/api/admin/teachers/${w.teacher._id}/avatar`;
+    const photo = await sharp({ create: { width: 400, height: 400, channels: 3, background: '#444' } }).jpeg().toBuffer();
+    const first = await admin
+      .post(url)
+      .field('consent', 'true')
+      .field('statementVersion', CONSENT_VERSION)
+      .field('statementText', consentStatement('Rana Ajmal', true))
+      .attach('photo', photo, { filename: 'p.jpg', contentType: 'image/jpeg' })
+      .attach('voiceSample', Buffer.from('webm'), { filename: 'v.webm', contentType: 'audio/webm' });
+    expect(first.body.avatar).toMatchObject({ status: 'failed', voiceProvider: 'fishaudio', voiceId: 'fish_voice_1', hasVoiceSample: true });
+    expect(first.body.avatar.statusReason).toMatch(/Video avatar: fetch failed/);
+
+    // retry with no files and no fresh consent: only the video avatar is rebuilt, from the stored photo
+    vi.mocked(cloneVoice).mockClear();
+    vi.mocked(createAvatar).mockClear();
+    const retry = await admin.post(url);
+    expect(retry.status).toBe(200);
+    expect(retry.body.avatar).toMatchObject({ status: 'ready', voiceId: 'fish_voice_1', anamAvatarId: 'anam-avatar-uuid' });
+    expect(cloneVoice).not.toHaveBeenCalled();
+    expect(createAvatar).toHaveBeenCalledOnce();
+
+    // a new photo on its own (with consent) keeps the voice clone
+    vi.mocked(deleteVoice).mockClear();
+    const newPhoto = await admin
+      .post(url)
+      .field('consent', 'true')
+      .field('statementVersion', CONSENT_VERSION)
+      .field('statementText', consentStatement('Rana Ajmal', true))
+      .attach('photo', photo, { filename: 'p2.jpg', contentType: 'image/jpeg' });
+    expect(newPhoto.body.avatar).toMatchObject({ status: 'ready', voiceId: 'fish_voice_1' });
+    expect(cloneVoice).not.toHaveBeenCalled();
+    expect(deleteVoice).not.toHaveBeenCalled();
+
+    // a file without consent is still refused
+    expect((await admin.post(url).attach('photo', photo, { filename: 'p3.jpg', contentType: 'image/jpeg' })).status).toBe(400);
+  });
+
+  it('a first upload still needs both files', async () => {
+    const w = await makeWorld();
+    const { agent: admin } = await makeUser('admin', w.uni._id);
+    const res = await admin.post(`/api/admin/teachers/${w.teacher._id}/avatar`);
+    expect(res.status).toBe(400);
+    expect(res.body.error?.code ?? res.body.code).toBe('files_required');
+  });
 });
