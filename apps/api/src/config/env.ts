@@ -60,6 +60,12 @@ const schema = z.object({
   N8N_WEBHOOK_INGEST: z.string().default('/webhook/ustaad-ingest'),
   N8N_WEBHOOK_PLAN: z.string().default('/webhook/ustaad-plan'),
 
+  /** The tutor bot's WhatsApp number in international digits (e.g. 923001234567); enables "Connect WhatsApp". */
+  WHATSAPP_BOT_NUMBER: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.replace(/\D/g, '') || undefined : undefined)),
+
   YOUTUBE_API_KEY: optional,
   RESEND_API_KEY: optional,
   EMAIL_FROM: z.string().default('Ustaad <noreply@example.com>'),
@@ -97,6 +103,7 @@ export function configured() {
     fishaudio: Boolean(env.FISH_API_KEY),
     elevenlabs: Boolean(env.ELEVENLABS_API_KEY),
     n8n: Boolean(env.N8N_BASE_URL),
+    whatsapp: Boolean(env.WHATSAPP_BOT_NUMBER),
     youtube: Boolean(env.YOUTUBE_API_KEY),
     email: Boolean(env.RESEND_API_KEY),
     googleOAuth: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
@@ -116,6 +123,7 @@ export const ENV_HINT: Record<ServiceName, string> = {
   fishaudio: 'FISH_API_KEY',
   elevenlabs: 'ELEVENLABS_API_KEY',
   n8n: 'N8N_BASE_URL',
+  whatsapp: 'WHATSAPP_BOT_NUMBER (plus the WAHA + Chatwoot + n8n stack: see docs/WHATSAPP.md)',
   youtube: 'YOUTUBE_API_KEY',
   email: 'RESEND_API_KEY',
   googleOAuth: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET',

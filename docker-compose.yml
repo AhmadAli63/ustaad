@@ -3,6 +3,7 @@ services:
     image: mongodb/mongodb-atlas-local:latest
     container_name: ustaad-mongodb
     hostname: mongodb # stable hostname: the replica-set config stored in the volume refers to it
+    restart: unless-stopped
     ports:
       - '${MONGO_PORT:-27018}:27017'
     volumes:
@@ -28,13 +29,151 @@ services:
       - USTAAD_API_URL=${USTAAD_API_URL:-http://host.docker.internal:4000}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY:-change-me-long-random}
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # WhatsApp tutor workflow (profile "whatsapp"): n8n posts the tutor's reply into Chatwoot as the agent bot
+      - CHATWOOT_URL=${CHATWOOT_INTERNAL_URL:-http://chatwoot:3000}
+      - CHATWOOT_BOT_TOKEN=${CHATWOOT_BOT_TOKEN:-}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     volumes:
       - n8n-data:/home/node/.n8n
       - ./n8n/workflows:/workflows:ro
 
+  # ---------------------------------------------------------------------------------------------------------
+  # WhatsApp tutor stack (docs/WHATSAPP.md). Off by default; start with:  docker compose --profile whatsapp up -d
+  # WhatsApp ⇄ WAHA ⇄ Chatwoot (shared inbox) → agent bot → n8n → Ustaad API → reply back the same way.
+  # Host ports 3011 (Chatwoot) and 3012 (WAHA) so they don't clash with the web app (3000) or other local stacks.
+  # ---------------------------------------------------------------------------------------------------------
+  wa-postgres:
+    profiles: [whatsapp]
+    image: pgvector/pgvector:pg16 # Chatwoot 4.x needs pgvector
+    container_name: ustaad-wa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${WA_POSTGRES_PASSWORD:-change-me-long-random}
+      POSTGRES_DB: chatwoot
+    volumes:
+      - wa-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d chatwoot']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wa-redis:
+    profiles: [whatsapp]
+    image: redis:7-alpine
+    container_name: ustaad-wa-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - wa-redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # one-shot: creates/migrates the Chatwoot database, then exits
+  chatwoot-init:
+    profiles: [whatsapp]
+    image: chatwoot/chatwoot:${CHATWOOT_VERSION:-latest}
+    environment: &chatwoot-env
+      RAILS_ENV: production
+      NODE_ENV: production
+      INSTALLATION_ENV: docker
+      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:-change-me-long-random-change-me-long-random-change-me-long-random}
+      FRONTEND_URL: ${CHATWOOT_PUBLIC_URL:-http://localhost:3011}
+      DEFAULT_LOCALE: en
+      ENABLE_ACCOUNT_SIGNUP: 'false'
+      POSTGRES_HOST: wa-postgres
+      POSTGRES_PORT: '5432'
+      POSTGRES_DATABASE: chatwoot
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: ${WA_POSTGRES_PASSWORD:-change-me-long-random}
+      REDIS_URL: redis://wa-redis:6379/0
+      ACTIVE_STORAGE_SERVICE: local
+      RAILS_LOG_TO_STDOUT: 'true'
+      LOG_LEVEL: info
+      RAILS_MAX_THREADS: '5'
+      # Chatwoot 4.x refuses webhooks to private IPs; the agent bot (n8n) and inbox (WAHA) webhooks are compose names
+      SAFE_FETCH_ALLOW_PRIVATE_NETWORK: 'true'
+      TZ: Asia/Karachi
+    entrypoint: docker/entrypoints/rails.sh
+    command: ['bundle', 'exec', 'rails', 'db:chatwoot_prepare']
+    depends_on:
+      wa-postgres: { condition: service_healthy }
+      wa-redis: { condition: service_healthy }
+    restart: 'no'
+
+  chatwoot:
+    profiles: [whatsapp]
+    image: chatwoot/chatwoot:${CHATWOOT_VERSION:-latest}
+    container_name: ustaad-chatwoot
+    restart: unless-stopped
+    environment: *chatwoot-env
+    entrypoint: docker/entrypoints/rails.sh
+    command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
+    volumes:
+      - chatwoot-storage:/app/storage
+    ports:
+      - '${CHATWOOT_PORT:-3011}:3000'
+    depends_on:
+      chatwoot-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api >/dev/null 2>&1 || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  chatwoot-sidekiq:
+    profiles: [whatsapp]
+    image: chatwoot/chatwoot:${CHATWOOT_VERSION:-latest}
+    container_name: ustaad-chatwoot-sidekiq
+    restart: unless-stopped
+    environment: *chatwoot-env
+    command: ['bundle', 'exec', 'sidekiq', '-C', 'config/sidekiq.yml']
+    volumes:
+      - chatwoot-storage:/app/storage
+    depends_on:
+      chatwoot-init: { condition: service_completed_successfully }
+
+  waha:
+    profiles: [whatsapp]
+    image: ${WAHA_IMAGE:-devlikeapro/waha:latest} # Apple Silicon: WAHA_IMAGE=devlikeapro/waha:arm
+    container_name: ustaad-waha
+    restart: unless-stopped
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:-change-me-long-random}
+      WAHA_API_KEY_PLAIN: ${WAHA_API_KEY:-change-me-long-random} # the Chatwoot app needs the plain key
+      WAHA_DASHBOARD_ENABLED: 'true'
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:-change-me-long-random}
+      WHATSAPP_SWAGGER_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
+      WHATSAPP_SWAGGER_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:-change-me-long-random}
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WAHA_APPS_ENABLED: 'True'
+      WAHA_APPS_ON: chatwoot
+      WAHA_BASE_URL: http://waha:3000
+      WAHA_PUBLIC_URL: http://localhost:${WAHA_PORT:-3012}
+      REDIS_URL: redis://wa-redis:6379/1
+      WAHA_LOG_LEVEL: info
+      TZ: Asia/Karachi
+    volumes:
+      - waha-sessions:/app/.sessions
+      - waha-media:/app/.media
+    ports:
+      - '${WAHA_PORT:-3012}:3000'
+    depends_on:
+      wa-redis: { condition: service_healthy }
+
 volumes:
   mongo-data:
   mongo-config:
   n8n-data:
+  wa-pgdata:
+  wa-redisdata:
+  chatwoot-storage:
+  waha-sessions:
+  waha-media:

@@ -57,6 +57,8 @@ describe('matchTopics', () => {
 describe('sourceLabel', () => {
   it('builds labels for questions and notes', () => {
     expect(sourceLabel({ kind: 'past_paper', examType: 'final', year: 2025, questionNumber: '4', title: 'x' })).toBe('Final 2025 · Q4');
+    expect(sourceLabel({ kind: 'past_paper', examType: 'midterm', year: 2024, questionNumber: 'Q1', title: 'x' })).toBe('Midterm 2024 · Q1');
+    expect(sourceLabel({ kind: 'quiz', questionNumber: 'Question 2(b)', title: 'x' })).toBe('Quiz · Q2(b)');
     expect(sourceLabel({ kind: 'notes', heading: 'Normalization', title: 'x' })).toBe('Notes · Normalization');
     expect(sourceLabel({ kind: 'notes', title: 'Notes: HTTP (Sample, synthetic)' })).toBe('Notes · Notes: HTTP');
   });

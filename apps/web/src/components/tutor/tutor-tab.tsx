@@ -36,6 +36,9 @@ export function TutorTab({ offeringId, initialThreadId }: { offeringId: string; 
           : `Explain this part of the notes [${chunk.sourceLabel}]:\n${chunk.text}`;
       }
       const m = chunkId ? 'solve' : (params.get('mode') ?? 'explain');
+      // StrictMode runs this effect twice: bail out before creating a thread if the first run was cleaned up
+      await Promise.resolve();
+      if (cancelled) return;
       const { thread } = await api<{ thread: Thread }>('/tutor/threads', { method: 'POST', body: { offeringId, mode: m } });
       if (cancelled) return;
       setMode(m);

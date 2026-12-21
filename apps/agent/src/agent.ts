@@ -8,9 +8,6 @@ import {
   voice,
 } from '@livekit/agents';
 import * as anam from '@livekit/agents-plugin-anam';
-import * as cartesia from '@livekit/agents-plugin-cartesia';
-import * as elevenlabs from '@livekit/agents-plugin-elevenlabs';
-import * as fishaudio from '@livekit/agents-plugin-fishaudio';
 import * as google from '@livekit/agents-plugin-google';
 import * as lemonslice from '@livekit/agents-plugin-lemonslice';
 import * as openai from '@livekit/agents-plugin-openai';
@@ -20,6 +17,7 @@ import { config } from './config.js';
 import { parseJobMetadata, type LessonContext } from './metadata.js';
 import { buildTeacherPrompt } from './prompt.js';
 import { STATUS_TOPIC, buildTools, sendToRoom, type LessonState } from './tools.js';
+import { CUE, chooseTTS, loadVoiceReference } from './tts.js';
 
 function makeLLM() {
   if (config.LLM_PROVIDER === 'openai' && config.OPENAI_API_KEY) {
@@ -31,34 +29,6 @@ function makeLLM() {
   // no own key: use LiveKit Inference (spends the plan's inference credit)
   log().warn('No GOOGLE_API_KEY/OPENAI_API_KEY: using LiveKit Inference LLM');
   return new inference.LLM({ model: 'google/gemini-flash-latest' });
-}
-
-/**
- * Fallback chain (logged): the teacher's cloned voice on its provider (ElevenLabs / Fish Audio / Cartesia)
- * → that provider's default voice → LiveKit Inference stock voice.
- */
-export function chooseTTS(lc: LessonContext) {
-  const { voiceProvider, voiceId } = lc.avatar;
-  const eleven = (id: string, cloned: boolean) => {
-    log().info(cloned ? 'TTS: ElevenLabs cloned voice' : 'TTS: ElevenLabs default voice');
-    return new elevenlabs.TTS({ apiKey: config.ELEVENLABS_API_KEY, voiceId: id, model: config.ELEVENLABS_TTS_MODEL });
-  };
-  const fish = (id: string, cloned: boolean) => {
-    log().info(cloned ? 'TTS: Fish Audio cloned voice' : 'TTS: Fish Audio default voice');
-    return new fishaudio.TTS({ apiKey: config.FISH_API_KEY, model: config.FISH_TTS_MODEL, voiceId: id });
-  };
-  const cart = (id: string, cloned: boolean) => {
-    log().info(cloned ? 'TTS: Cartesia cloned voice' : 'TTS: Cartesia default voice');
-    return new cartesia.TTS({ model: 'sonic-3', voice: id, apiKey: config.CARTESIA_API_KEY });
-  };
-  if (voiceId && voiceProvider === 'elevenlabs' && config.ELEVENLABS_API_KEY) return eleven(voiceId, true);
-  if (voiceId && voiceProvider === 'fishaudio' && config.FISH_API_KEY) return fish(voiceId, true);
-  if (voiceId && voiceProvider === 'cartesia' && config.CARTESIA_API_KEY) return cart(voiceId, true);
-  if (config.ELEVENLABS_API_KEY && config.ELEVENLABS_DEFAULT_VOICE_ID) return eleven(config.ELEVENLABS_DEFAULT_VOICE_ID, false);
-  if (config.FISH_API_KEY && config.FISH_DEFAULT_VOICE_ID) return fish(config.FISH_DEFAULT_VOICE_ID, false);
-  if (config.CARTESIA_API_KEY && config.CARTESIA_DEFAULT_VOICE_ID) return cart(config.CARTESIA_DEFAULT_VOICE_ID, false);
-  log().info('TTS: LiveKit Inference stock voice (no cloned voice available)');
-  return new inference.TTS({ model: 'cartesia/sonic-3' });
 }
 
 /** Video avatar for this lesson: Anam (avatar id) or LemonSlice (photo URL); null = voice-only. */
@@ -87,6 +57,13 @@ export default defineAgent({
   entry: async (ctx: JobContext) => {
     const meta = parseJobMetadata(ctx.job.metadata);
     const lc = await fetchLessonContext(meta.lessonId);
+    // a rejoin with an old token after the lesson ended recreates the room and re-dispatches us:
+    // leave before starting the (metered) avatar and voice
+    if (lc.status && !['starting', 'live'].includes(lc.status)) {
+      log().warn({ lessonId: lc.lessonId, status: lc.status }, 'Lesson already over: ignoring stale dispatch');
+      ctx.shutdown('lesson already over');
+      return;
+    }
     const maxMinutes = Math.min(lc.maxMinutes, config.LESSON_MAX_MINUTES);
     const avatar = chooseAvatar(lc);
     const useAvatar = !!avatar;
@@ -101,7 +78,7 @@ export default defineAgent({
     const session = new voice.AgentSession({
       stt: new inference.STT({ model: config.AGENT_STT_MODEL }),
       llm: makeLLM(),
-      tts: chooseTTS(lc),
+      tts: chooseTTS(lc, await loadVoiceReference(lc)),
       turnHandling: { turnDetection: new inference.TurnDetector() },
     });
 
@@ -132,7 +109,7 @@ export default defineAgent({
     session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (ev) => {
       const item = ev.item as { role?: string; textContent?: string };
       const text = item.textContent?.trim();
-      if (!text || (item.role !== 'user' && item.role !== 'assistant')) return;
+      if (!text || (item.role !== 'user' && item.role !== 'assistant') || text.startsWith(CUE)) return;
       transcript.push({ role: item.role === 'user' ? 'student' : 'teacher', text, at: new Date().toISOString() });
       lastActivity = Date.now();
     });
@@ -162,6 +139,7 @@ export default defineAgent({
     });
     await postEvent(lc.lessonId, { type: 'started', payload: {} });
     session.generateReply({
+      userInput: `${CUE} ${lc.student.name} has joined and is ready to start.`,
       instructions: `Greet ${lc.student.name} by name, say the topic "${lc.topic}" and a 3-part plan in under 20 seconds, then begin part 1 by calling writeOnBoard.`,
     });
 
@@ -172,6 +150,7 @@ export default defineAgent({
       () => {
         if (state.ending) return;
         session.generateReply({
+          userInput: `${CUE} The lesson timer says about one minute is left.`,
           instructions: state.quizRecorded
             ? 'Time is almost up. Summarise in 3 sentences, suggest 2 next topics and call endLesson.'
             : 'About one minute left. Ask one quick oral question (use giveQuiz with 2 questions if you have not), then summarise and call endLesson.',

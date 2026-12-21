@@ -29,9 +29,11 @@ services:
       - key: OPENAI_API_KEY
         sync: false
       - key: EMBEDDING_PROVIDER
-        value: openai
+        value: google
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-001
       - key: EMBEDDING_DIMENSIONS
-        value: '1536'
+        value: '768'
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY

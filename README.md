@@ -39,7 +39,7 @@ Everything is optional at boot. Missing keys show "Not configured: add `X` to .e
 | [LiveKit CLI `lk`](https://docs.livekit.io/home/cli/) | `brew install livekit-cli`, then `lk cloud auth` | Running/deploying the agent |
 | [Anam](https://lab.anam.ai/register) | **Free** (30 min/month, 3-min sessions, non-commercial) | Video avatar from the teacher's photo (default) |
 | [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) (if you have it) | Starter+ for voice cloning via API | Voice clone + TTS (preferred when its key is set) |
-| [Fish Audio](https://fish.audio/app/developers/get-started/) | **Free** API model `s2.1-pro-free` ($0); clones are made on the website (free) and pasted by ID | Voice clone + TTS |
+| [Fish Audio](https://fish.audio/app/developers/get-started/) | **Free** API model `s2.1-pro-free` ($0). The free API can't save clones, so Ustaad sends the teacher's consented sample as a reference clip on each request (zero-shot copy, automatic). A clone made on the website can still be pasted by ID | Voice copy + TTS |
 | [LemonSlice](https://lemonslice.com) (alternative) | From $8/mo | Video avatar from the teacher's photo |
 | [Cartesia](https://play.cartesia.ai) (alternative) | Pro ($5/mo): free plan has no cloning | Voice clone + TTS |
 | [Google AI Studio](https://aistudio.google.com/apikey) **or** [OpenAI](https://platform.openai.com/api-keys) | API key | LLM + embeddings |
@@ -171,6 +171,19 @@ editor ("Run now" node), or from the CLI:
 **Without n8n:** leave `N8N_BASE_URL` empty and the API runs the same jobs in-process with `node-cron`
 (nightly 02:00, Sunday 18:00) and handles upload/plan triggers directly. If n8n is configured but unreachable,
 the API falls back to running the workflow in-process.
+
+## WhatsApp tutor (WAHA + Chatwoot + n8n)
+
+Students can ask the tutor on WhatsApp: WhatsApp ⇄ **WAHA** ⇄ **Chatwoot** (shared inbox; staff can take over) →
+agent bot → **n8n** (`ustaad-whatsapp.json`) → `POST /internal/whatsapp/inbound` → reply back the same way. A student
+links their number once with a 6-digit code from Dashboard → **Connect WhatsApp**. One command sets up the whole
+stack locally (free, Docker):
+
+```bash
+pnpm whatsapp:setup      # then scan the QR in the WAHA dashboard (http://localhost:3012/dashboard)
+```
+
+Full guide, commands and troubleshooting: [`docs/WHATSAPP.md`](docs/WHATSAPP.md).
 
 ## Deploying
 

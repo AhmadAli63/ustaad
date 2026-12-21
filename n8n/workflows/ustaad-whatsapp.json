@@ -1,0 +1,298 @@
+{
+  "name": "Ustaad · WhatsApp tutor",
+  "id": "UstaadWhatsapp01",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ustaad-whatsapp",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "6f1c2a10-0b1e-4c11-9a01-000000000001",
+      "name": "Chatwoot agent bot",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "ustaad-whatsapp"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.body.event }}",
+              "rightValue": "message_created",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.body.message_type }}",
+              "rightValue": "incoming",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c3",
+              "leftValue": "={{ $json.body.private === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c4",
+              "leftValue": "={{ $json.body.conversation?.status ?? 'pending' }}",
+              "rightValue": "pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "6f1c2a10-0b1e-4c11-9a01-000000000002",
+      "name": "Student message, bot's turn?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.USTAAD_API_URL }}/internal/whatsapp/inbound",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-internal-key",
+              "value": "={{ $env.INTERNAL_API_KEY }}"
+            },
+            {
+              "name": "x-trigger",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone: $json.body.sender?.phone_number ?? $json.body.conversation?.meta?.sender?.phone_number ?? null, identifier: $json.body.sender?.identifier ?? $json.body.conversation?.meta?.sender?.identifier ?? null, name: $json.body.sender?.name ?? null, text: $json.body.content ?? '', conversationId: $json.body.conversation?.id ?? null }) }}",
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "6f1c2a10-0b1e-4c11-9a01-000000000003",
+      "name": "Ask Ustaad tutor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CHATWOOT_URL }}/api/v1/accounts/{{ $('Chatwoot agent bot').first().json.body.account.id }}/conversations/{{ $('Chatwoot agent bot').first().json.body.conversation.id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $env.CHATWOOT_BOT_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.reply || 'Sorry, the Ustaad tutor is offline right now. A person from the Ustaad team will reply here soon.', message_type: 'outgoing' }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "6f1c2a10-0b1e-4c11-9a01-000000000004",
+      "name": "Reply in Chatwoot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "h1",
+              "leftValue": "={{ $('Ask Ustaad tutor').first().json.handoff === true || !$('Ask Ustaad tutor').first().json.reply }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "6f1c2a10-0b1e-4c11-9a01-000000000005",
+      "name": "Hand off?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CHATWOOT_URL }}/api/v1/accounts/{{ $('Chatwoot agent bot').first().json.body.account.id }}/conversations/{{ $('Chatwoot agent bot').first().json.body.conversation.id }}/toggle_status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_access_token",
+              "value": "={{ $env.CHATWOOT_BOT_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'open' }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "6f1c2a10-0b1e-4c11-9a01-000000000006",
+      "name": "Open for a human",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        -200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6f1c2a10-0b1e-4c11-9a01-000000000007",
+      "name": "Ignore (bot reply, note or human chat)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        460,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Chatwoot agent bot": {
+      "main": [
+        [
+          {
+            "node": "Student message, bot's turn?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Student message, bot's turn?": {
+      "main": [
+        [
+          {
+            "node": "Ask Ustaad tutor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignore (bot reply, note or human chat)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Ustaad tutor": {
+      "main": [
+        [
+          {
+            "node": "Reply in Chatwoot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply in Chatwoot": {
+      "main": [
+        [
+          {
+            "node": "Hand off?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hand off?": {
+      "main": [
+        [
+          {
+            "node": "Open for a human",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

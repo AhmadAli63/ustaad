@@ -15,6 +15,9 @@ const teacherAvatarSchema = new Schema(
     voiceId: String,
     /** voice created outside Ustaad (pasted ID): never deleted by Ustaad */
     voiceExternal: { type: Boolean, default: undefined },
+    /** no cloned voice: the consented sample is sent to Fish Audio as a reference clip (zero-shot, free API) */
+    voiceReference: { type: Boolean, default: undefined },
+    voiceReferenceText: String,
     avatarProvider: { type: String, enum: ['anam', 'lemonslice'] },
     anamAvatarId: String,
     consent: {

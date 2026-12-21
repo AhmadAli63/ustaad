@@ -163,7 +163,7 @@ describe('live lessons', () => {
     expect(voiceOnly.status).toBe(201);
     expect(voiceOnly.body.mode).toBe('voice_only');
     const ctx = await request(app).get(`/internal/lessons/${voiceOnly.body.lessonId}/context`).set(INTERNAL);
-    expect(ctx.body.avatar).toEqual({ status: 'withdrawn', photoUrl: null, provider: null, anamAvatarId: null, voiceProvider: null, voiceId: null });
+    expect(ctx.body.avatar).toEqual({ status: 'withdrawn', photoUrl: null, provider: null, anamAvatarId: null, voiceProvider: null, voiceId: null, voiceReference: null });
     await s.agent.post(`/api/lessons/${voiceOnly.body.lessonId}/end`).expect(200);
     await setSetting(SETTING_KEYS.allowVoiceOnly, false);
   });

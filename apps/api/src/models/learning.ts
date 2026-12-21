@@ -101,6 +101,7 @@ const chatThreadSchema = new Schema(
     offeringId: id('Offering'),
     mode: { type: String, enum: TUTOR_MODES, required: true },
     title: { type: String, default: 'New chat' },
+    channel: { type: String, enum: ['web', 'whatsapp'], default: 'web' },
   },
   { timestamps: true },
 );

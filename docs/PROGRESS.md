@@ -80,3 +80,11 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Final README pass
 - [x] Quality gate + commit
 - [ ] **Unverified:** real deploys (Vercel/Render/Atlas/LiveKit Cloud) — no credentials in the build environment; steps in docs/DEPLOY.md
+
+## Extra: WhatsApp tutor (WAHA + Chatwoot + n8n)
+- [x] Account linking (one-time code), WhatsApp commands, non-streamed tutor reply, internal endpoint + tests
+- [x] Dashboard "Tutor on WhatsApp" card
+- [x] `whatsapp` compose profile, `pnpm whatsapp:setup`, n8n workflow `ustaad-whatsapp.json`, docs/WHATSAPP.md
+- [x] Verified locally: Chatwoot inbox → agent bot → n8n → API → reply in Chatwoot, handoff to `open` (simulated contact)
+- [ ] **Unverified:** real WhatsApp phone (needs the QR scan with a spare SIM)
+

@@ -11,6 +11,9 @@ const userSchema = new Schema(
     verifyCodeHash: String,
     verifyCodeExpires: Date,
     verifyAttempts: { type: Number, default: 0 },
+    /** One-time code the student sends on WhatsApp to link their number (hashed, 10-minute expiry). */
+    waLinkCodeHash: { type: String, index: true, sparse: true },
+    waLinkCodeExpires: Date,
     role: { type: String, enum: ROLES, default: 'student', index: true },
     universityId: { type: Schema.Types.ObjectId, ref: 'University', index: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department' },

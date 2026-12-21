@@ -15,10 +15,10 @@ import { formatDate } from '@/lib/utils';
 import { VoiceRecorder } from './voice-recorder';
 
 type AvatarInfo = {
-  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; voiceId?: string; voiceProvider?: string; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string;
+  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; voiceId?: string; voiceProvider?: string; voiceReference?: boolean; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string;
   consent?: { given: boolean; onBehalf: boolean; statementText: string; at: string };
 };
-type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'elevenlabs' | 'fishaudio' | 'cartesia' | null; video: 'anam' | 'lemonslice' | null } };
+type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'elevenlabs' | 'fishaudio' | 'cartesia' | null; video: 'anam' | 'lemonslice' | null; fishReference?: boolean } };
 const PROVIDER_LABEL: Record<string, string> = { elevenlabs: 'ElevenLabs', fishaudio: 'Fish Audio', cartesia: 'Cartesia', anam: 'Anam', lemonslice: 'LemonSlice' };
 
 const STATUS: Record<string, { label: string; v: 'success' | 'amber' | 'muted' | 'danger' }> = {
@@ -38,6 +38,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [pastedVoice, setPastedVoice] = useState('');
   const [attaching, setAttaching] = useState(false);
+  const [referencing, setReferencing] = useState(false);
 
   if (loading && !data) return <LoadingBlock />;
   if (error || !data) return <ApiErrorView error={error} retry={reload} />;
@@ -95,6 +96,19 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
     }
   }
 
+  async function useSample() {
+    setReferencing(true);
+    try {
+      await api(`${endpoint}/voice-reference`, { method: 'PUT' });
+      toast.success('Voice set: Fish Audio will speak in the recorded voice');
+      void reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setReferencing(false);
+    }
+  }
+
   async function withdraw() {
     if (!window.confirm(`Withdraw permission for ${name}? This deletes the photo, voice sample and voice copy. Lessons will stop.`)) return;
     try {
@@ -120,7 +134,23 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
             // eslint-disable-next-line @next/next/no-img-element
             <img src={a.photoUrl} alt={`${name} avatar photo`} className="h-48 w-32 rounded-lg object-cover" />
           )}
-          <p>Voice: {a.voiceId || a.cartesiaVoiceId ? `cloned (${PROVIDER_LABEL[a.voiceProvider ?? 'cartesia']})` : a.status === 'ready' ? 'stock voice' : '—'}</p>
+          <p>
+            Voice:{' '}
+            {a.voiceId || a.cartesiaVoiceId
+              ? `cloned (${PROVIDER_LABEL[a.voiceProvider ?? 'cartesia']})`
+              : a.voiceReference
+                ? 'copied from the sample (Fish Audio, free)'
+                : a.status === 'ready'
+                  ? 'stock voice'
+                  : '—'}
+          </p>
+          {data.services.fishReference && a.consent?.given && a.photoUrl && !a.voiceReference && !a.voiceId && (
+            <div className="flex flex-col gap-1.5 rounded-lg border border-line p-3">
+              <p className="text-xs font-medium">Free voice copy</p>
+              <p className="text-xs text-muted">No clone needed: Fish Audio speaks in the voice of the recorded sample on every lesson.</p>
+              <Button size="sm" className="self-start" disabled={referencing} onClick={useSample}>{referencing ? 'Setting up…' : 'Use the recorded sample'}</Button>
+            </div>
+          )}
           <p>Video: {a.avatarProvider ? `${PROVIDER_LABEL[a.avatarProvider]} avatar` : a.status === 'ready' ? 'photo only (voice lesson)' : '—'}</p>
           {a.consent?.given && <p className="text-xs text-muted">Consent {a.consent.onBehalf ? '(on behalf, by admin)' : '(by teacher)'} on {formatDate(a.consent.at)}</p>}
           {a.withdrawnAt && <p className="text-xs text-muted">Withdrawn on {formatDate(a.withdrawnAt)}</p>}

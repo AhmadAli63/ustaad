@@ -6,6 +6,7 @@ import { body } from '../middleware/validate.js';
 import { notify } from '../services/notifications.js';
 import { User } from '../models/index.js';
 import { hybridSearch } from '../services/search.js';
+import { handleInbound } from '../services/whatsapp.js';
 import { ingestMaterial } from '../workflows/ingest.js';
 import { buildPlan, replanSweep } from '../workflows/plan.js';
 import { rankResources } from '../workflows/rankResources.js';
@@ -69,4 +70,22 @@ internalRouter.post('/search', async (req, res) => {
   res.json({
     chunks: r.results.map((c) => ({ chunkId: c.chunkId, sourceLabel: c.sourceLabel, text: c.text, kind: c.kind, year: c.year, examType: c.examType })),
   });
+});
+
+/**
+ * n8n's "WhatsApp tutor" workflow calls this for each incoming WhatsApp message (from Chatwoot's agent bot).
+ * Returns the reply text and whether to hand the conversation to a human in Chatwoot.
+ */
+internalRouter.post('/whatsapp/inbound', async (req, res) => {
+  const input = body(
+    req,
+    z.object({
+      phone: z.string().max(40).nullish(),
+      identifier: z.string().max(200).nullish(),
+      name: z.string().max(200).nullish(),
+      text: z.string().max(10000).default(''),
+      conversationId: z.coerce.number().int().nullish(),
+    }),
+  );
+  res.json(await handleInbound(input));
 });

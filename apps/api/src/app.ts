@@ -21,6 +21,7 @@ import { tutorRouter } from './routes/tutor.js';
 import { lessonsRouter } from './routes/lessons.js';
 import { avatarRouter } from './routes/avatar.js';
 import { planRouter } from './routes/plan.js';
+import { whatsappRouter } from './routes/whatsapp.js';
 
 export function createApp() {
   const app = express();
@@ -34,7 +35,7 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api', generalLimiter, loadUser);
   app.use('/api/auth', authRouter);
-  app.use('/api', catalogRouter, materialsRouter, moderationRouter, adminRouter, notificationsRouter, searchRouter, tutorRouter, lessonsRouter, avatarRouter, planRouter);
+  app.use('/api', catalogRouter, materialsRouter, moderationRouter, adminRouter, notificationsRouter, searchRouter, tutorRouter, lessonsRouter, avatarRouter, planRouter, whatsappRouter);
 
   app.use('/internal', express.json({ limit: '2mb' }), internalRouter);
 

@@ -28,6 +28,8 @@ export type LessonContext = {
   courseId: string;
   teacherId: string;
   mode: 'avatar' | 'voice_only';
+  /** 'starting' | 'live' for a real lesson; anything else means it already ended (stale dispatch) */
+  status?: string;
   topic: string;
   maxMinutes: number;
   teacher: { name: string; title: string };
@@ -38,6 +40,8 @@ export type LessonContext = {
     anamAvatarId: string | null;
     voiceProvider: 'elevenlabs' | 'fishaudio' | 'cartesia' | null;
     voiceId: string | null;
+    /** Zero-shot cloning: the teacher's consented sample (short-lived signed URL) + its transcript, sent to Fish Audio. */
+    voiceReference?: { audioUrl: string; text: string } | null;
   };
   course: { code: string; title: string; topics: string[] };
   university: string;

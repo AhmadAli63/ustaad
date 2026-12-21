@@ -19,7 +19,8 @@
     "agent:install": "npm --prefix apps/agent install",
     "agent:dev": "npm --prefix apps/agent run dev",
     "e2e": "playwright test",
-    "check:services": "tsx --env-file-if-exists=.env scripts/check-services.ts"
+    "check:services": "tsx --env-file-if-exists=.env scripts/check-services.ts",
+    "whatsapp:setup": "tsx scripts/setup-whatsapp.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

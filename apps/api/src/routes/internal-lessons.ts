@@ -9,6 +9,7 @@ import { Course, Lesson, QuizAttempt, Teacher, TeacherAvatar, University, User, 
 import { getOffering } from '../services/access.js';
 import { endLesson } from '../services/lessons.js';
 import { hybridSearch, topicFrequency } from '../services/search.js';
+import { signedUrl } from '../services/storage.js';
 
 export const internalLessonsRouter = Router();
 const MAX_CONTEXT_BYTES = 30_000;
@@ -37,11 +38,15 @@ internalLessonsRouter.get('/lessons/:id/context', async (req, res) => {
     .map((c) => ({ sourceLabel: c.sourceLabel, text: c.text.slice(0, 2500), kind: c.kind, year: c.year ?? null }));
 
   const ready = avatar?.status === 'ready';
+  // free zero-shot voice: a 15-minute signed link to the consented sample + its transcript
+  const refUrl = ready && avatar?.voiceReference && !avatar.voiceId && avatar.voiceSamplePublicId ? signedUrl(avatar.voiceSamplePublicId, 'video', 900) : null;
+  const voiceReference = refUrl ? { audioUrl: refUrl, text: avatar?.voiceReferenceText ?? '' } : null;
   const build = () => ({
     lessonId: String(lesson._id),
     courseId: filters.courseId,
     teacherId: filters.teacherId,
     mode: lesson.mode,
+    status: lesson.status,
     topic: lesson.topic,
     maxMinutes: lesson.maxMinutes ?? env.LESSON_MAX_MINUTES,
     teacher: { name: teacher?.name ?? 'your teacher', title: teacher?.title ?? '' },
@@ -52,6 +57,7 @@ internalLessonsRouter.get('/lessons/:id/context', async (req, res) => {
       anamAvatarId: ready ? (avatar?.anamAvatarId ?? null) : null,
       voiceProvider: ready ? (avatar?.voiceProvider ?? (avatar?.cartesiaVoiceId ? 'cartesia' : null)) : null,
       voiceId: ready ? (avatar?.voiceId ?? avatar?.cartesiaVoiceId ?? null) : null,
+      voiceReference: voiceReference,
     },
     course: { code: course?.code ?? '', title: course?.title ?? '', topics: course?.topics ?? [] },
     university: university?.name ?? '',

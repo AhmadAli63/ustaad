@@ -9,6 +9,7 @@ import { useApi } from '@/hooks/use-api';
 import { useSession } from '@/lib/session';
 import type { Offering } from '@/lib/types';
 import { TodaySessions } from '@/components/plan/today-sessions';
+import { WhatsappCard } from '@/components/whatsapp-card';
 
 export default function DashboardPage() {
   return (
@@ -41,6 +42,7 @@ function Dashboard() {
           </section>
         </div>
         <div className="flex flex-col gap-6">
+          <WhatsappCard />
           <NotificationsCard />
         </div>
       </div>

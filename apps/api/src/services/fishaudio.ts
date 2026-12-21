@@ -1,3 +1,4 @@
+import { encode } from '@msgpack/msgpack';
 import { env } from '../config/env.js';
 import { notConfigured } from '../lib/errors.js';
 
@@ -41,6 +42,22 @@ export async function ttsBytes(text: string, voiceId: string): Promise<Buffer> {
       method: 'POST',
       headers: { ...auth(), 'content-type': 'application/json', model: env.FISH_TTS_MODEL },
       body: JSON.stringify({ text, reference_id: voiceId, format: 'mp3' }),
+    }),
+    'tts',
+  );
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * Zero-shot cloning: speak `text` in the voice of a reference clip (+ its transcript), without creating a voice model.
+ * Works on Fish's free API tier, where `POST /model` is refused. Fish needs msgpack for binary audio.
+ */
+export async function ttsBytesWithReference(text: string, reference: { audio: Buffer; text: string }): Promise<Buffer> {
+  const res = await check(
+    await fetch(`${BASE}/v1/tts`, {
+      method: 'POST',
+      headers: { ...auth(), 'content-type': 'application/msgpack', model: env.FISH_TTS_MODEL },
+      body: encode({ text, format: 'mp3', references: [{ audio: new Uint8Array(reference.audio), text: reference.text }] }),
     }),
     'tts',
   );

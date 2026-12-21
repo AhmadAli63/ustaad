@@ -147,8 +147,9 @@ function Stage({ lessonId, teacherLabel, teacherPhoto, topic, maxMinutes, mode, 
   const end = async () => {
     if (ending.current) return;
     ending.current = true;
-    await session.end().catch(() => {});
+    // mark the lesson over first, so a reconnect during teardown can't get a token (and re-dispatch the agent)
     await api(`/lessons/${lessonId}/end`, { method: 'POST' }).catch(() => {});
+    await session.end().catch(() => {});
     onEnded();
   };
   useEffect(() => {
@@ -285,7 +286,7 @@ function VoiceOnlyStage({ photo, label, agent }: { photo?: string; label: string
           // eslint-disable-next-line @next/next/no-img-element
           <img src={photo} alt={label} className="size-44 rounded-full object-cover" />
         ) : (
-          <div className="grid size-44 place-items-center rounded-full bg-brand text-5xl font-semibold text-white">{label.split(' ').pop()?.[0]}</div>
+          <div className="grid size-44 place-items-center rounded-full bg-brand text-5xl font-semibold text-white">{label.split(' ').find((w) => !/^(AI|Sir|Dr\.?|Mr\.?|Ms\.?|Mrs\.?|Prof\.?|Miss)$/i.test(w))?.[0] ?? label[0]}</div>
         )}
       </div>
       <p className="text-sm text-white/70">Voice lesson</p>

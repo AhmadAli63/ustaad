@@ -120,7 +120,7 @@ export function sourceLabel(opts: { kind: string; examType?: string | null; year
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   if (opts.questionNumber) {
     const exam = opts.examType ? cap(opts.examType) : opts.kind === 'quiz' ? 'Quiz' : 'Paper';
-    return `${exam}${opts.year ? ` ${opts.year}` : ''} · Q${opts.questionNumber}`;
+    return `${exam}${opts.year ? ` ${opts.year}` : ''} · Q${opts.questionNumber.replace(/^\s*(?:q(?:uestion)?|#)\s*\.?\s*/i, '')}`;
   }
   const kind = opts.kind === 'slides' ? 'Slides' : opts.kind === 'assignment' ? 'Assignment' : 'Notes';
   const head = (opts.heading || opts.title).replace(/\s*\((sample|synthetic)[^)]*\)/gi, '').trim();

@@ -61,7 +61,7 @@ export function QuizWidget({ quiz, offeringId, onSubmitted }: { quiz: QuizData; 
                       role="radio"
                       aria-checked={picked}
                       disabled={done}
-                      onClick={() => setAnswers(answers.map((a, j) => (j === i ? o : a)))}
+                      onClick={() => setAnswers((prev) => prev.map((a, j) => (j === i ? o : a)))}
                       className={cn(
                         'rounded-lg border px-3 py-2 text-left transition',
                         picked ? 'border-brand bg-brand/10' : 'border-line bg-white hover:bg-paper',
@@ -75,7 +75,7 @@ export function QuizWidget({ quiz, offeringId, onSubmitted }: { quiz: QuizData; 
                 })}
               </div>
             ) : (
-              <Input className="mt-2" aria-label={`Answer ${i + 1}`} disabled={done} value={answers[i]} onChange={(e) => setAnswers(answers.map((a, j) => (j === i ? e.target.value : a)))} />
+              <Input className="mt-2" aria-label={`Answer ${i + 1}`} disabled={done} value={answers[i]} onChange={(e) => { const v = e.target.value; setAnswers((prev) => prev.map((a, j) => (j === i ? v : a))); }} />
             )}
             {done && (
               <p className={cn('mt-2 flex items-start gap-1 text-xs', results[i] === false ? 'text-danger' : 'text-success')}>

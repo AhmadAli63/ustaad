@@ -1,0 +1,86 @@
+diff --git a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.cjs b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.cjs
+index 23906c3..92a75c7 100644
+--- a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.cjs
++++ b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.cjs
+@@ -79,7 +79,7 @@ const buildTtsRequest = (opts, text = "") => {
+     sample_rate: opts.sampleRate,
+     mp3_bitrate: opts.mp3Bitrate,
+     opus_bitrate: opts.opusBitrate,
+-    references: [],
++    references: opts.references ?? [],
+     // Fish Audio's wire field is `reference_id`; we expose it as `voiceId` on
+     // the plugin for consistency with other TTS plugins.
+     reference_id: opts.voiceId ?? null,
+@@ -132,7 +132,7 @@ class TTS extends import_agents.tts.TTS {
+     this.#opts = {
+       apiKey,
+       model,
+-      voiceId: opts.voiceId ?? DEFAULT_OPTS.voiceId,
++      voiceId: opts.voiceId ?? (opts.references?.length ? null : DEFAULT_OPTS.voiceId),
+       sampleRate,
+       baseURL: opts.baseURL ?? DEFAULT_OPTS.baseURL,
+       latencyMode: opts.latencyMode ?? DEFAULT_OPTS.latencyMode,
+@@ -149,6 +149,7 @@ class TTS extends import_agents.tts.TTS {
+       minChunkLength: opts.minChunkLength,
+       conditionOnPreviousChunks: opts.conditionOnPreviousChunks,
+       earlyStopThreshold: opts.earlyStopThreshold,
++      references: opts.references,
+       tokenizer
+     };
+     this.#pool = new import_agents.ConnectionPool({
+diff --git a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.cts b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.cts
+index 757e612..3f1cbdf 100644
+--- a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.cts
++++ b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.cts
+@@ -2,6 +2,8 @@ import { type APIConnectOptions, tokenize, tts } from '@livekit/agents';
+ import type { LatencyMode, MP3Bitrate, OpusBitrate, TTSModels } from './models.js';
+ /** @public */
+ export interface TTSOptions {
++    /** Zero-shot voice cloning: reference clips sent with each request (Ustaad patch). */
++    references?: { audio: Uint8Array; text: string }[];
+     apiKey?: string;
+     /** TTS model to use: `s1`, `s2-pro`, `s2.1-pro`, or `drama-3`. Defaults to `s2.1-pro`. */
+     model?: TTSModels | string;
+diff --git a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.ts b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.ts
+index 757e612..3f1cbdf 100644
+--- a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.ts
++++ b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.d.ts
+@@ -2,6 +2,8 @@ import { type APIConnectOptions, tokenize, tts } from '@livekit/agents';
+ import type { LatencyMode, MP3Bitrate, OpusBitrate, TTSModels } from './models.js';
+ /** @public */
+ export interface TTSOptions {
++    /** Zero-shot voice cloning: reference clips sent with each request (Ustaad patch). */
++    references?: { audio: Uint8Array; text: string }[];
+     apiKey?: string;
+     /** TTS model to use: `s1`, `s2-pro`, `s2.1-pro`, or `drama-3`. Defaults to `s2.1-pro`. */
+     model?: TTSModels | string;
+diff --git a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.js b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.js
+index d67ec5e..8b70337 100644
+--- a/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.js
++++ b/node_modules/@livekit/agents-plugin-fishaudio/dist/tts.js
+@@ -64,7 +64,7 @@ const buildTtsRequest = (opts, text = "") => {
+     sample_rate: opts.sampleRate,
+     mp3_bitrate: opts.mp3Bitrate,
+     opus_bitrate: opts.opusBitrate,
+-    references: [],
++    references: opts.references ?? [],
+     // Fish Audio's wire field is `reference_id`; we expose it as `voiceId` on
+     // the plugin for consistency with other TTS plugins.
+     reference_id: opts.voiceId ?? null,
+@@ -117,7 +117,7 @@ class TTS extends tts.TTS {
+     this.#opts = {
+       apiKey,
+       model,
+-      voiceId: opts.voiceId ?? DEFAULT_OPTS.voiceId,
++      voiceId: opts.voiceId ?? (opts.references?.length ? null : DEFAULT_OPTS.voiceId),
+       sampleRate,
+       baseURL: opts.baseURL ?? DEFAULT_OPTS.baseURL,
+       latencyMode: opts.latencyMode ?? DEFAULT_OPTS.latencyMode,
+@@ -134,6 +134,7 @@ class TTS extends tts.TTS {
+       minChunkLength: opts.minChunkLength,
+       conditionOnPreviousChunks: opts.conditionOnPreviousChunks,
+       earlyStopThreshold: opts.earlyStopThreshold,
++      references: opts.references,
+       tokenizer
+     };
+     this.#pool = new ConnectionPool({

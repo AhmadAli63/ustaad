@@ -1,5 +1,8 @@
 import { env, voiceProvider, type VoiceProvider } from '../config/env.js';
+import { generateText } from 'ai';
 import { badRequest, notConfigured } from '../lib/errors.js';
+import { logger } from '../lib/logger.js';
+import { llmAvailable, visionModel } from '../ai/provider.js';
 import * as cartesia from './cartesia.js';
 import * as eleven from './elevenlabs.js';
 import * as fish from './fishaudio.js';
@@ -44,3 +47,30 @@ export async function lookupExternalVoice(provider: VoiceProvider, voiceId: stri
   if (provider === 'fishaudio') return fish.getVoice(voiceId);
   throw badRequest('Pasting a voice ID is supported for ElevenLabs and Fish Audio');
 }
+
+/** Verbatim transcript of a voice sample (Fish Audio reference cloning is better with it); '' if it can't be made. */
+export async function transcribeSample(audio: Buffer, mimeType: string): Promise<string> {
+  if (!llmAvailable()) return '';
+  try {
+    const { text } = await generateText({
+      model: visionModel(),
+      maxRetries: 1,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Transcribe this audio verbatim, in the language spoken (Roman script for Urdu). Output only the transcript.' },
+            { type: 'file', data: audio, mediaType: mimeType.replace(/^video\//, 'audio/') },
+          ],
+        },
+      ],
+    });
+    return text.trim().slice(0, 2000);
+  } catch (err) {
+    logger.warn({ err }, 'Voice sample transcription failed: using the reference without a transcript');
+    return '';
+  }
+}
+
+/** Free fallback when no voice can be cloned: the teacher's own sample becomes a Fish Audio reference clip. */
+export const referenceVoiceAvailable = () => !!env.FISH_API_KEY;

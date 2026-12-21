@@ -7,6 +7,8 @@ export type TutorContext = {
   language: 'en' | 'roman_ur';
   studentName: string;
   semester?: number | null;
+  /** Where the answer is shown; WhatsApp gets plain short text. Defaults to the web chat. */
+  channel?: 'web' | 'whatsapp';
 };
 
 const MODE: Record<TutorMode, string> = {
@@ -25,6 +27,16 @@ const MODE: Record<TutorMode, string> = {
     'and suggest a revision order. Offer to explain or quiz any topic.',
 };
 
+const WHATSAPP_RULES =
+  'You are replying on WhatsApp. Keep it short: at most about 150 words, in short paragraphs or a short numbered list. ' +
+  'Use WhatsApp formatting only: *bold*, _italic_, ``` for code. No Markdown headings, tables, LaTeX or links in [text](url) form. ' +
+  'Still cite sources inline like [Midterm 2024 · Q3].';
+
+const WHATSAPP_QUIZ =
+  'MODE: Quiz me (WhatsApp). There is no quiz widget here. Write 3 to 5 numbered questions for the topic the student names ' +
+  '(ask briefly if no topic is given), each MCQ with options a) to d), in the style of the teacher’s past quizzes found with ' +
+  'searchMaterial. Do NOT give the answers yet. When the student replies with answers (e.g. "1a 2c 3b"), grade them and explain each mistake.';
+
 export function tutorSystemPrompt(ctx: TutorContext, mode: TutorMode): string {
   const teacher = [ctx.teacher.title, ctx.teacher.name].filter(Boolean).join(' ');
   return [
@@ -37,7 +49,7 @@ export function tutorSystemPrompt(ctx: TutorContext, mode: TutorMode): string {
     ctx.language === 'roman_ur'
       ? 'The student prefers Roman Urdu: reply in simple Roman Urdu mixed with English technical terms.'
       : 'If the student writes in Roman Urdu, reply in simple Roman Urdu mixed with English technical terms.',
-    'Use Markdown for structure (short headings, lists, code blocks) where it helps.',
-    MODE[mode],
+    ctx.channel === 'whatsapp' ? WHATSAPP_RULES : 'Use Markdown for structure (short headings, lists, code blocks) where it helps. Never use LaTeX or $...$ math: write maths in plain text or Unicode (P1, x², a ≤ b).',
+    ctx.channel === 'whatsapp' && mode === 'quiz' ? WHATSAPP_QUIZ : MODE[mode],
   ].join('\n');
 }
