@@ -9,8 +9,8 @@ quizzes and assignments, plus four AI features:
 2. **AI tutor**: streaming RAG chat with citations, Explain / Solve / Quiz me / Exam prep modes, interactive quizzes.
 3. **Workflow automation (n8n)**: upload ingestion, study plans that rebalance themselves, nightly resource
    ranking, weekly reports, with a `node-cron` fallback.
-4. **AI Teacher live lessons**: a live, interruptible video lesson from an AI avatar of the teacher (LemonSlice,
-   from one consented photo) speaking in a clone of their voice (Cartesia), running on LiveKit Agents.
+4. **AI Teacher live lessons**: a live, interruptible video lesson from an AI avatar of the teacher (Anam,
+   from one consented photo) speaking in a copy of their voice (Fish Audio), running on LiveKit Agents.
 
 Progress: [`docs/PROGRESS.md`](docs/PROGRESS.md) · decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md) ·
 architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · demos: [`docs/DEMO.md`](docs/DEMO.md),
@@ -38,16 +38,10 @@ Everything is optional at boot. Missing keys show "Not configured: add `X` to .e
 | [LiveKit Cloud](https://cloud.livekit.io) | Free "Build" | Live lessons + agent hosting |
 | [LiveKit CLI `lk`](https://docs.livekit.io/home/cli/) | `brew install livekit-cli`, then `lk cloud auth` | Running/deploying the agent |
 | [Anam](https://lab.anam.ai/register) | **Free** (30 min/month, 3-min sessions, non-commercial) | Video avatar from the teacher's photo (default) |
-| [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) (if you have it) | Starter+ for voice cloning via API | Voice clone + TTS (preferred when its key is set) |
 | [Fish Audio](https://fish.audio/app/developers/get-started/) | **Free** API model `s2.1-pro-free` ($0). The free API can't save clones, so Ustaad sends the teacher's consented sample as a reference clip on each request (zero-shot copy, automatic). A clone made on the website can still be pasted by ID | Voice copy + TTS |
-| [LemonSlice](https://lemonslice.com) (alternative) | From $8/mo | Video avatar from the teacher's photo |
-| [Cartesia](https://play.cartesia.ai) (alternative) | Pro ($5/mo): free plan has no cloning | Voice clone + TTS |
-| [Google AI Studio](https://aistudio.google.com/apikey) **or** [OpenAI](https://platform.openai.com/api-keys) | API key | LLM + embeddings |
+| [Google AI Studio](https://aistudio.google.com/apikey) | Free API key | Gemini LLM + embeddings |
 | [Cloudinary](https://cloudinary.com) | Free | File storage (required in production) |
 | [MongoDB Atlas](https://www.mongodb.com/atlas) | Free M0 (prod) / Docker locally | Database + vector search |
-| [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com) | YouTube Data API v3 key | Playlist discovery |
-| [Resend](https://resend.com) (optional) | Free | Emails (dev: printed to the API console) |
-| [Google OAuth client](https://console.cloud.google.com/apis/credentials) (optional) | Free | "Continue with Google" (redirect URI `<API_URL>/api/auth/google/callback`) |
 
 ## Quick start (local, ~15 minutes)
 
@@ -82,10 +76,10 @@ All variables are listed with comments in [`.env.example`](.env.example) (root, 
 | Variable | Notes |
 |---|---|
 | `MONGODB_URI` | `mongodb://localhost:27018/ustaad?directConnection=true` locally, Atlas SRV in production |
-| `LLM_PROVIDER`, `GOOGLE_GENERATIVE_AI_API_KEY` / `OPENAI_API_KEY`, `LLM_MODEL` | Tutor, classification, OCR, plans |
-| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | Must match the vector index (1536 for `text-embedding-3-small`; 768 for Gemini with reduced output) |
+| `GOOGLE_GENERATIVE_AI_API_KEY`, `LLM_MODEL` | Gemini: tutor, classification, OCR, plans |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | `gemini-embedding-001` at 768 dims; must match the vector index |
 | `INTERNAL_API_KEY` | Shared secret for n8n and the agent → `/internal/*` |
-| `LIVEKIT_*`, `LEMONSLICE_API_KEY`, `CARTESIA_*` | Live lessons |
+| `LIVEKIT_*`, `ANAM_API_KEY`, `FISH_API_KEY` | Live lessons |
 | `LESSON_MAX_MINUTES`, `LESSON_DAILY_MINUTES_PER_STUDENT` | Cost guards |
 | `N8N_BASE_URL` | Empty = in-process cron fallback |
 | `ALLOWED_EMAIL_DOMAINS` | Restrict signups to university emails |
@@ -99,7 +93,7 @@ All variables are listed with comments in [`.env.example`](.env.example) (root, 
 | `pnpm agent:dev` | The AI Teacher agent (needs `apps/agent/.env.local`) |
 | `pnpm build` | Production builds of shared, api, web |
 | `pnpm seed [--reingest]`, `pnpm setup:indexes` | Data + indexes |
-| `pnpm check:services` | Read-only check of every configured key (LLM, embeddings, Cloudinary, LiveKit, Anam, ElevenLabs, Fish, YouTube) |
+| `pnpm check:services` | Read-only check of every configured key (LLM, embeddings, Cloudinary, LiveKit, Anam, Fish) |
 
 ## Testing
 
@@ -117,7 +111,7 @@ The agent in `apps/agent` is a standalone npm package (no workspace imports) so 
 
 ```bash
 cd apps/agent
-cp .env.example .env.local      # LIVEKIT_*, USTAAD_API_URL, INTERNAL_API_KEY, LEMONSLICE_API_KEY, CARTESIA_API_KEY, GOOGLE_API_KEY/OPENAI_API_KEY
+cp .env.example .env.local      # LIVEKIT_*, USTAAD_API_URL, INTERNAL_API_KEY, ANAM_API_KEY, FISH_API_KEY, GOOGLE_API_KEY
 npm install
 lk cloud auth                   # once: links the LiveKit CLI to your project
 lk agent dev                    # or: npm run dev — prints an Agent Console link to test without the web app
@@ -133,9 +127,8 @@ lk agent deploy                 # later releases
 ```
 
 `USTAAD_API_URL` must be reachable from LiveKit Cloud (your Render URL, or a tunnel in development).
-Providers: video avatar = **Anam** (default, free plan) or LemonSlice; voice = **ElevenLabs**, **Fish Audio**
-(`s2.1-pro-free`) or Cartesia. Choose with `AVATAR_PROVIDER` / `VOICE_PROVIDER` (`auto` picks whichever key is set, preferring the free
-ones). Fallbacks: no video provider → voice-only lesson with the photo; no cloned voice → the provider's default voice
+Providers: video avatar = **Anam** (free plan); voice = **Fish Audio** (`s2.1-pro-free`, free).
+Fallbacks: no `ANAM_API_KEY` → voice-only lesson with the photo; no cloned voice → the teacher's sample as a reference clip → Fish's default voice
 → LiveKit Inference stock voice. **Anam's free plan caps sessions at 3 minutes: set `LESSON_MAX_MINUTES=3`.** See [`docs/MANUAL-TESTS.md`](docs/MANUAL-TESTS.md).
 
 ## Workflow automation (n8n)

@@ -36,9 +36,9 @@ export type LessonContext = {
   avatar: {
     status: string;
     photoUrl: string | null;
-    provider: 'anam' | 'lemonslice' | null;
+    provider: 'anam' | null;
     anamAvatarId: string | null;
-    voiceProvider: 'elevenlabs' | 'fishaudio' | 'cartesia' | null;
+    voiceProvider: 'fishaudio' | null;
     voiceId: string | null;
     /** Zero-shot cloning: the teacher's consented sample (short-lived signed URL) + its transcript, sent to Fish Audio. */
     voiceReference?: { audioUrl: string; text: string } | null;

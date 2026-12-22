@@ -8,18 +8,12 @@ import { ErrorState } from '@/components/ui/states';
 import { api, ApiError } from '@/lib/api';
 import { afterLoginPath, useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
-import { GoogleButton } from '../google-button';
-
-const OAUTH_ERRORS: Record<string, string> = {
-  email_domain: 'Please sign in with your university email.',
-  oauth_state: 'Sign-in expired, please try again.',
-};
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { refresh } = useSession();
-  const [error, setError] = useState<string | null>(OAUTH_ERRORS[params.get('error') ?? ''] ?? null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -64,7 +58,6 @@ function LoginForm() {
           {busy ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
-      <GoogleButton />
     </>
   );
 }

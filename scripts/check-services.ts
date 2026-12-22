@@ -2,7 +2,6 @@
 import { v2 as cloudinary } from '../apps/api/node_modules/cloudinary/cloudinary.js';
 import { RoomServiceClient } from '../apps/api/node_modules/livekit-server-sdk/dist/index.js';
 import { configured, env, avatarProvider, voiceProvider } from '../apps/api/src/config/env.js';
-import { subscription as elevenSubscription } from '../apps/api/src/services/elevenlabs.js';
 
 const c = configured();
 const rows: [string, string][] = [];
@@ -16,11 +15,11 @@ async function check(name: string, enabled: boolean, fn: () => Promise<string>) 
   }
 }
 
-await check('Gemini / OpenAI (LLM)', c.llm, async () => {
+await check('Gemini (LLM)', c.llm, async () => {
   const { generateText } = await import('../apps/api/node_modules/ai/dist/index.js');
   const { chatModel } = await import('../apps/api/src/ai/provider.js');
   const r = await generateText({ model: chatModel(), prompt: 'Reply with OK.', maxRetries: 0 });
-  return `${env.LLM_PROVIDER}/${env.LLM_MODEL ?? 'default'} replied "${r.text.trim().slice(0, 10)}"`;
+  return `${env.LLM_MODEL ?? 'default model'} replied "${r.text.trim().slice(0, 10)}"`;
 });
 await check('Embeddings', c.embeddings, async () => {
   const { embedOne } = await import('../apps/api/src/ai/embeddings.js');
@@ -39,21 +38,11 @@ await check('Anam (video avatar)', c.anam, async () => {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return 'key accepted';
 });
-await check('ElevenLabs (voice)', c.elevenlabs, async () => {
-  const s = await elevenSubscription();
-  return `plan ${s.tier}, ${s.charactersLeft} characters left, voice cloning via API: ${s.canClone ? 'YES' : 'NO (needs Starter plan or higher)'}`;
-});
 await check('Fish Audio (voice)', c.fishaudio, async () => {
   const r = await fetch('https://api.fish.audio/model?self=true&page_size=1', { headers: { Authorization: `Bearer ${env.FISH_API_KEY}` } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return 'key accepted (free API can use voices; cloning needs credit or the website)';
 });
-await check('YouTube', c.youtube, async () => {
-  const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=id&type=playlist&maxResults=1&q=react&key=${env.YOUTUBE_API_KEY}`);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return 'search works';
-});
-
 console.log('\nUstaad service check\n');
 for (const [n, s] of rows) console.log(`  ${n.padEnd(24)} ${s}`);
 console.log(`\n  Voice provider in use:  ${voiceProvider() ?? 'none (stock voice)'}`);

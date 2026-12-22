@@ -2,7 +2,7 @@
 
 Automated tests cover the API (token + dispatch config, quotas, enrollment, avatar status, consent, withdraw, agent
 events) and the agent's pure logic (prompt builder, metadata). Real-time audio/video needs a human. Run these before a
-demo with **all keys set** (LiveKit, LemonSlice, Cartesia, an LLM key, Cloudinary).
+demo with **all keys set** (LiveKit, Anam, Fish Audio, Gemini, Cloudinary).
 
 Setup: `pnpm dev` (web + api) and, in another terminal, `cd apps/agent && lk agent dev` (or `npm run dev`).
 The API must be reachable from the agent (`USTAAD_API_URL`); for LiveKit Cloud-hosted agents use a tunnel or the deployed API.
@@ -21,9 +21,9 @@ The API must be reachable from the agent (`USTAAD_API_URL`); for LiveKit Cloud-h
 | 10 | Reconnect: start a lesson, reload the page mid-lesson | Re-joins the same room; teacher still present (re-dispatched if needed) |
 | 11 | Deny the microphone | "Join with typing only" works; typed questions reach the teacher |
 | 12a | With `ANAM_API_KEY` + `FISH_API_KEY` (free setup) and `LESSON_MAX_MINUTES=3`: steps 1–9 | Anam avatar from the photo, Fish Audio cloned voice; lesson wraps up within 3 minutes |
-| 12 | Remove `ANAM_API_KEY`/`LEMONSLICE_API_KEY`, restart agent + API, start a lesson | **voice_only**: teacher photo in a circle with an audio-reactive ring; same flow |
-| 13 | Remove `FISH_API_KEY`/`CARTESIA_API_KEY` from the agent | Lesson uses a stock voice (agent log: "TTS: LiveKit Inference stock voice") |
-| 14 | Admin → teacher avatar → **Withdraw** | Photo/voice/voice-copy deleted (Cartesia voice gone); student's Start lesson → "This teacher has withdrawn permission for AI lessons." |
+| 12 | Remove `ANAM_API_KEY`, restart agent + API, start a lesson | **voice_only**: teacher photo in a circle with an audio-reactive ring; same flow |
+| 13 | Remove `FISH_API_KEY` from the agent | Lesson uses a stock voice (agent log: "TTS: LiveKit Inference stock voice") |
+| 14 | Admin → teacher avatar → **Withdraw** | Photo/voice/voice-copy deleted (Fish Audio voice gone); student's Start lesson → "This teacher has withdrawn permission for AI lessons." |
 | 15 | Admin → Usage → tick "Allow voice-only lessons…" | Withdrawn teacher's lessons now run voice-only with a stock voice and no face |
 | 16 | Start two lessons in two tabs | Second is refused: "You already have a lesson in progress" |
 | 17 | Stay silent for 60 s | Lesson ends automatically (idle); minutes stop |

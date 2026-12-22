@@ -10,15 +10,14 @@ const teacherAvatarSchema = new Schema(
     photoPublicId: String,
     voiceSampleUrl: String,
     voiceSamplePublicId: String,
-    cartesiaVoiceId: String, // legacy (pre voice-provider switch)
-    voiceProvider: { type: String, enum: ['elevenlabs', 'fishaudio', 'cartesia'] },
+    voiceProvider: { type: String, enum: ['fishaudio'] },
     voiceId: String,
     /** voice created outside Ustaad (pasted ID): never deleted by Ustaad */
     voiceExternal: { type: Boolean, default: undefined },
     /** no cloned voice: the consented sample is sent to Fish Audio as a reference clip (zero-shot, free API) */
     voiceReference: { type: Boolean, default: undefined },
     voiceReferenceText: String,
-    avatarProvider: { type: String, enum: ['anam', 'lemonslice'] },
+    avatarProvider: { type: String, enum: ['anam'] },
     anamAvatarId: String,
     consent: {
       given: { type: Boolean, default: false },

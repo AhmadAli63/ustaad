@@ -14,11 +14,11 @@ import { formatDate } from '@/lib/utils';
 import { VoiceRecorder } from './voice-recorder';
 
 type AvatarInfo = {
-  status: string; statusReason?: string; photoUrl?: string; cartesiaVoiceId?: string; voiceId?: string; voiceProvider?: string; voiceReference?: boolean; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string; hasVoiceSample?: boolean;
+  status: string; statusReason?: string; photoUrl?: string; voiceId?: string; voiceProvider?: string; voiceReference?: boolean; avatarProvider?: string; anamAvatarId?: string; withdrawnAt?: string; hasVoiceSample?: boolean;
   consent?: { given: boolean; onBehalf: boolean; statementText: string; at: string };
 };
-type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'elevenlabs' | 'fishaudio' | 'cartesia' | null; video: 'anam' | 'lemonslice' | null; fishReference?: boolean } };
-const PROVIDER_LABEL: Record<string, string> = { elevenlabs: 'ElevenLabs', fishaudio: 'Fish Audio', cartesia: 'Cartesia', anam: 'Anam', lemonslice: 'LemonSlice' };
+type Resp = { teacher: TeacherRef; avatar: AvatarInfo; services: { cloudinary: boolean; voice: 'fishaudio' | null; video: 'anam' | null; fishReference?: boolean } };
+const PROVIDER_LABEL: Record<string, string> = { fishaudio: 'Fish Audio', anam: 'Anam' };
 
 const STATUS: Record<string, { label: string; v: 'success' | 'amber' | 'muted' | 'danger' }> = {
   ready: { label: 'Ready', v: 'success' },
@@ -125,8 +125,8 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           )}
           <p>
             Voice:{' '}
-            {a.voiceId || a.cartesiaVoiceId
-              ? `cloned (${PROVIDER_LABEL[a.voiceProvider ?? 'cartesia']})`
+            {a.voiceId
+              ? `cloned (${PROVIDER_LABEL[a.voiceProvider ?? 'fishaudio']})`
               : a.voiceReference
                 ? 'copied from the sample (Fish Audio, free)'
                 : a.status === 'ready'
@@ -160,8 +160,8 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           {!data.services.cloudinary && <NotConfigured message="Not configured: add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET to .env (the avatar service needs a public photo URL)." />}
-          {!data.services.voice && <NotConfigured message="No voice-clone provider: add ELEVENLABS_API_KEY, FISH_API_KEY (free model) or CARTESIA_API_KEY to .env. Lessons will use a stock voice." />}
-          {!data.services.video && <NotConfigured message="No video-avatar provider: add ANAM_API_KEY (free plan) or LEMONSLICE_API_KEY to .env. Lessons run voice-only with the photo." />}
+          {!data.services.voice && <NotConfigured message="No voice provider: add FISH_API_KEY (free) to .env. Lessons will use a stock voice." />}
+          {!data.services.video && <NotConfigured message="No video-avatar provider: add ANAM_API_KEY (free plan) to .env. Lessons run voice-only with the photo." />}
           {(data.services.voice || data.services.video) && (
             <p className="text-xs text-muted">
               Using {data.services.video ? `${PROVIDER_LABEL[data.services.video]} for the video avatar` : 'no video avatar'} and {data.services.fishReference ? 'Fish Audio for the voice copy (free, from the sample)' : data.services.voice ? `${PROVIDER_LABEL[data.services.voice]} for the voice copy` : 'a stock voice'}.

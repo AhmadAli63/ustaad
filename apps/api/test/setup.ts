@@ -8,13 +8,10 @@ process.env.N8N_BASE_URL = '';
 process.env.UPLOAD_DIR = `${process.cwd()}/.uploads-test`;
 for (const k of [
   'GOOGLE_GENERATIVE_AI_API_KEY',
-  'OPENAI_API_KEY',
   'CLOUDINARY_CLOUD_NAME',
   'LIVEKIT_API_KEY',
-  'LEMONSLICE_API_KEY',
-  'CARTESIA_API_KEY',
-  'RESEND_API_KEY',
-  'YOUTUBE_API_KEY',
+  'ANAM_API_KEY',
+  'FISH_API_KEY',
 ]) {
   delete process.env[k];
 }

@@ -52,7 +52,7 @@ function publicAvatar(a: Record<string, unknown> | null) {
   return { ...rest, hasVoiceSample: !!a.voiceSamplePublicId };
 }
 
-const VOICE_FIELDS = ['cartesiaVoiceId', 'voiceProvider', 'voiceId', 'voiceExternal', 'voiceReference', 'voiceReferenceText'] as const;
+const VOICE_FIELDS = ['voiceProvider', 'voiceId', 'voiceExternal', 'voiceReference', 'voiceReferenceText'] as const;
 const REFERENCE_NOTE = 'Voice: Fish Audio copies the voice from the sample on every lesson (free, no clone needed)';
 
 /**
@@ -82,7 +82,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
   if (!configured().cloudinary) throw notConfigured('cloudinary');
 
   const video = avatarProvider();
-  const voiceWorks = !!(stored && (stored.voiceReference || stored.voiceId || stored.cartesiaVoiceId));
+  const voiceWorks = !!(stored && (stored.voiceReference || stored.voiceId));
   const videoWorks = !!stored && (video === 'anam' ? !!stored.anamAvatarId : true);
   const redoVoice = !!voice || !voiceWorks;
   const redoVideo = !!photo || !videoWorks;
@@ -126,9 +126,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
     await Promise.allSettled([
       photo && previous.photoPublicId ? deleteFile(previous.photoPublicId, 'image', 'public') : Promise.resolve(),
       voice && previous.voiceSamplePublicId ? deleteFile(previous.voiceSamplePublicId, 'video', 'private') : Promise.resolve(),
-      redoVoice && !previous.voiceExternal
-        ? deleteTeacherVoice(previous.voiceProvider ?? (previous.cartesiaVoiceId ? 'cartesia' : null), previous.voiceId ?? previous.cartesiaVoiceId)
-        : Promise.resolve(),
+      redoVoice && !previous.voiceExternal ? deleteTeacherVoice(previous.voiceId) : Promise.resolve(),
       redoVideo && previous.anamAvatarId ? deleteAnamAvatar(previous.anamAvatarId) : Promise.resolve(),
     ]);
   }
@@ -137,7 +135,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
   const notes: string[] = [];
   const update: Record<string, unknown> = {};
 
-  // voice: clone it (ElevenLabs / Fish Audio / Cartesia), or fall back to a Fish Audio reference clip
+  // voice: clone it on Fish Audio, or fall back to a Fish Audio reference clip
   if (redoVoice) {
     if (!voiceBuffer) {
       voiceBuffer = await getFileBuffer(stored!.voiceSamplePublicId!, 'video', stored!.voiceSampleUrl ?? undefined);
@@ -148,7 +146,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
     try {
       const cloned = await cloneTeacherVoice({ clip: voiceBuffer, filename: voiceName, mimeType: voiceMime, name: `ustaad-${teacher._id}` });
       if (cloned) Object.assign(update, { voiceProvider: cloned.provider, voiceId: cloned.voiceId });
-      else if (!referenceVoiceAvailable()) notes.push('No voice-clone provider configured (ELEVENLABS_API_KEY or FISH_API_KEY): lessons use a stock voice');
+      else if (!referenceVoiceAvailable()) notes.push('No voice provider configured (FISH_API_KEY): lessons use a stock voice');
     } catch (err) {
       logger.warn({ err }, 'Voice clone failed');
       cloneError = err;
@@ -161,7 +159,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
       status = 'failed';
       notes.push(
         isCloneLimitError(cloneError)
-          ? "Fish Audio's free API can't create voice clones. Clone the voice for free on fish.audio (website), then paste its voice ID under “Use an existing voice”."
+          ? "Fish Audio's free API can't create voice clones, and the sample couldn't be used as a reference clip."
           : cloneError instanceof Error
             ? `Voice: ${cloneError.message}`
             : 'Voice cloning failed',
@@ -171,7 +169,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
     notes.push(REFERENCE_NOTE);
   }
 
-  // video avatar: Anam builds one from the photo; LemonSlice needs only the photo URL
+  // video avatar: Anam builds one from the photo
   if (redoVideo) {
     if (video === 'anam') {
       try {
@@ -183,10 +181,8 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
         status = 'failed';
         notes.push(`Video avatar: ${err instanceof Error ? err.message : 'creation failed'}. Press Retry: the photo and voice are kept.`);
       }
-    } else if (video === 'lemonslice') {
-      update.avatarProvider = 'lemonslice';
     } else {
-      notes.push('No video-avatar provider configured (ANAM_API_KEY or LEMONSLICE_API_KEY): lessons are voice-only with the photo');
+      notes.push('No video-avatar provider configured (ANAM_API_KEY): lessons are voice-only with the photo');
     }
   }
   await TeacherAvatar.updateOne({ teacherId: teacher._id }, { status, statusReason: notes.join(' · ') || undefined, ...update });
@@ -197,7 +193,7 @@ async function saveAvatar(req: Request, teacher: TeacherDoc, onBehalf: boolean) 
 export async function withdrawAvatar(teacherId: Types.ObjectId) {
   const a = await TeacherAvatar.findOne({ teacherId }).lean();
   if (!a) throw notFound('Avatar');
-  if (!a.voiceExternal) await deleteTeacherVoice(a.voiceProvider ?? (a.cartesiaVoiceId ? 'cartesia' : null), a.voiceId ?? a.cartesiaVoiceId);
+  if (!a.voiceExternal) await deleteTeacherVoice(a.voiceId);
   if (a.anamAvatarId) await deleteAnamAvatar(a.anamAvatarId);
   await Promise.all([deleteFile(a.photoPublicId, 'image', 'public'), deleteFile(a.voiceSamplePublicId, 'video', 'private')]);
   await TeacherAvatar.updateOne(
@@ -209,7 +205,6 @@ export async function withdrawAvatar(teacherId: Types.ObjectId) {
         photoPublicId: 1,
         voiceSampleUrl: 1,
         voiceSamplePublicId: 1,
-        cartesiaVoiceId: 1,
         voiceProvider: 1,
         voiceId: 1,
         voiceExternal: 1,
@@ -230,8 +225,7 @@ async function testVoice(teacherId: Types.ObjectId, name: string) {
     const audio = await getFileBuffer(a.voiceSamplePublicId, 'video');
     return ttsBytesWithReference(`Assalam o Alaikum. I'm the AI version of ${name}. Let's revise together.`, { audio, text: a.voiceReferenceText ?? '' });
   }
-  const provider = a?.voiceProvider ?? (a?.cartesiaVoiceId ? 'cartesia' : null);
-  return sampleVoice(`Assalam o Alaikum. I'm the AI version of ${name}. Let's revise together.`, provider, a?.voiceId ?? a?.cartesiaVoiceId);
+  return sampleVoice(`Assalam o Alaikum. I'm the AI version of ${name}. Let's revise together.`, a?.voiceId);
 }
 
 const services = () => ({ cloudinary: configured().cloudinary, voice: voiceProvider(), video: avatarProvider(), fishReference: referenceVoiceAvailable() });
@@ -285,8 +279,8 @@ async function attachVoice(teacherId: Types.ObjectId, voiceId: string) {
   const a = await TeacherAvatar.findOne({ teacherId }).lean();
   if (!a?.consent?.given || !a.photoUrl) throw badRequest('Upload the photo and voice sample with consent first');
   const provider = voiceProvider();
-  if (!provider) throw badRequest('No voice provider configured (ELEVENLABS_API_KEY or FISH_API_KEY)');
-  const voice = await lookupExternalVoice(provider, voiceId.trim());
+  if (!provider) throw notConfigured('fishaudio');
+  const voice = await lookupExternalVoice(voiceId.trim());
   // a pasted voice belongs to the user's Fish account: Ustaad never deletes it (voiceExternal)
   const videoOk = a.avatarProvider !== 'anam' || !!a.anamAvatarId;
   await TeacherAvatar.updateOne(
@@ -297,7 +291,7 @@ async function attachVoice(teacherId: Types.ObjectId, voiceId: string) {
       voiceExternal: true,
       voiceReference: false,
       status: videoOk ? 'ready' : 'failed',
-      statusReason: videoOk ? `Using ${provider === 'elevenlabs' ? 'ElevenLabs' : 'Fish Audio'} voice “${voice.title || voice.id}”` : a.statusReason,
+      statusReason: videoOk ? `Using Fish Audio voice “${voice.title || voice.id}”` : a.statusReason,
     },
   );
   return TeacherAvatar.findOne({ teacherId }).lean();
@@ -309,7 +303,7 @@ async function useReferenceVoice(teacherId: Types.ObjectId) {
   if (!referenceVoiceAvailable()) throw notConfigured('fishaudio');
   const audio = await getFileBuffer(a.voiceSamplePublicId, 'video');
   const text = await transcribeSample(audio, 'audio/webm');
-  if (a.voiceId && !a.voiceExternal) await deleteTeacherVoice(a.voiceProvider, a.voiceId).catch((err) => logger.warn({ err }, 'Old voice delete failed'));
+  if (a.voiceId && !a.voiceExternal) await deleteTeacherVoice(a.voiceId).catch((err) => logger.warn({ err }, 'Old voice delete failed'));
   const videoOk = a.avatarProvider !== 'anam' || !!a.anamAvatarId;
   await TeacherAvatar.updateOne(
     { teacherId },
@@ -321,7 +315,7 @@ async function useReferenceVoice(teacherId: Types.ObjectId) {
         status: videoOk ? 'ready' : 'failed',
         statusReason: videoOk ? 'Voice: Fish Audio copies the voice from the sample on every lesson (free, no clone needed)' : a.statusReason,
       },
-      $unset: { voiceId: 1, voiceExternal: 1, cartesiaVoiceId: 1 },
+      $unset: { voiceId: 1, voiceExternal: 1 },
     },
   );
   return TeacherAvatar.findOne({ teacherId }).lean();

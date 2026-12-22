@@ -8,8 +8,8 @@ import { logger } from '../lib/logger.js';
 
 /**
  * File storage. Cloudinary when configured; otherwise a local-disk fallback (dev only, files under `.uploads/`)
- * so the upload → ingest → moderation flow works without keys. Public assets (teacher photos for LemonSlice)
- * require Cloudinary because LemonSlice must fetch them from a public URL.
+ * so the upload → ingest → moderation flow works without keys. Public assets (teacher photos) require Cloudinary
+ * because the avatar provider fetches them from a public URL.
  */
 export type StoredFile = { url: string; publicId: string; resourceType: string; bytes: number; pages?: number };
 export type Visibility = 'public' | 'private';

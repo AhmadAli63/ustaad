@@ -18,7 +18,6 @@ import {
   syncModelIndexes,
 } from '../apps/api/src/models/index.js';
 import { ingestMaterial } from '../apps/api/src/workflows/ingest.js';
-import { discoverResources } from '../apps/api/src/workflows/rankResources.js';
 import { approveMaterial } from '../apps/api/src/routes/moderation.js';
 import * as data from './seed-data.js';
 import { sampleMaterials } from './sample-content.js';
@@ -103,7 +102,7 @@ async function main() {
     console.log(`  ✓ ${s.title} (${(res as { chunks?: number }).chunks ?? 0} chunks)`);
   }
 
-  // Resources: placeholders unless the YouTube discovery workflow fills them in later
+  // Resources: placeholders that students fill in with links ("Suggest a resource")
   const wt = offerings[0]!;
   for (const topic of data.resourceTopics) {
     const exists = await Resource.exists({ courseId: wt.course._id, topics: topic });
@@ -114,10 +113,6 @@ async function main() {
     });
   }
 
-  if (configured().youtube) {
-    const d = await discoverResources();
-    console.log(`  ✓ YouTube discovery: ${d.added} playlists from ${d.searches} searches`);
-  } else console.warn('⚠ YOUTUBE_API_KEY missing: resources are placeholders marked "add link".');
 
   console.log('\nSeed complete.');
   console.log(`  University: ${uni.name}`);

@@ -84,7 +84,6 @@ describe('resource ranking + weekly report', () => {
 
     const res = await request(app).post('/internal/workflows/rank-resources').set(INTERNAL);
     expect(res.body.status).toBe('ok');
-    expect(res.body.output.discovery.skipped).toMatch(/YOUTUBE_API_KEY/);
     const list = await s.agent.get(`/api/offerings/${w.offering._id}/resources`);
     expect(list.body.items[0].title).toBe('Good');
     expect(list.body.items[0].reason).toBe('4.8★ from 5 students · 100% finished');

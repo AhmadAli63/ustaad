@@ -9,8 +9,6 @@ import {
 } from '@livekit/agents';
 import * as anam from '@livekit/agents-plugin-anam';
 import * as google from '@livekit/agents-plugin-google';
-import * as lemonslice from '@livekit/agents-plugin-lemonslice';
-import * as openai from '@livekit/agents-plugin-openai';
 import { fileURLToPath } from 'node:url';
 import { fetchLessonContext, postEvent } from './api.js';
 import { config } from './config.js';
@@ -20,18 +18,15 @@ import { STATUS_TOPIC, buildTools, sendToRoom, type LessonState } from './tools.
 import { CUE, chooseTTS, loadVoiceReference } from './tts.js';
 
 function makeLLM() {
-  if (config.LLM_PROVIDER === 'openai' && config.OPENAI_API_KEY) {
-    return new openai.LLM({ model: config.AGENT_LLM_MODEL ?? 'gpt-5.6', apiKey: config.OPENAI_API_KEY });
-  }
   if (config.GOOGLE_API_KEY) {
     return new google.LLM({ model: config.AGENT_LLM_MODEL ?? 'gemini-3.1-flash-lite', apiKey: config.GOOGLE_API_KEY });
   }
   // no own key: use LiveKit Inference (spends the plan's inference credit)
-  log().warn('No GOOGLE_API_KEY/OPENAI_API_KEY: using LiveKit Inference LLM');
+  log().warn('No GOOGLE_API_KEY: using LiveKit Inference LLM');
   return new inference.LLM({ model: 'google/gemini-flash-latest' });
 }
 
-/** Video avatar for this lesson: Anam (avatar id) or LemonSlice (photo URL); null = voice-only. */
+/** Anam video avatar for this lesson; null = voice-only. */
 export function chooseAvatar(lc: LessonContext) {
   if (lc.mode !== 'avatar') return null;
   const a = lc.avatar;
@@ -39,15 +34,6 @@ export function chooseAvatar(lc: LessonContext) {
     return new anam.AvatarSession({
       personaConfig: { name: [lc.teacher.title, lc.teacher.name].filter(Boolean).join(' '), avatarId: a.anamAvatarId, avatarModel: config.ANAM_AVATAR_MODEL },
       apiKey: config.ANAM_API_KEY,
-    });
-  }
-  if (a.provider === 'lemonslice' && a.photoUrl && config.LEMONSLICE_API_KEY) {
-    return new lemonslice.AvatarSession({
-      agentImageUrl: a.photoUrl,
-      agentPrompt: 'A calm, friendly university professor teaching; natural small head movements and hand gestures.',
-      agentIdlePrompt: 'Listening attentively, slight nods.',
-      idleTimeout: config.IDLE_TIMEOUT_SECONDS,
-      apiKey: config.LEMONSLICE_API_KEY,
     });
   }
   return null;

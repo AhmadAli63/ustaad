@@ -15,7 +15,7 @@ const resourceSchema = new Schema(
     durationMinutes: Number,
     thumbnailUrl: String,
     addedBy: { type: Schema.Types.ObjectId, ref: 'User' },
-    source: { type: String, enum: ['youtube_api', 'user', 'seed'], default: 'user' },
+    source: { type: String, enum: ['user', 'seed'], default: 'user' },
     placeholder: { type: Boolean, default: false },
     stats: {
       ratingsCount: { type: Number, default: 0 },

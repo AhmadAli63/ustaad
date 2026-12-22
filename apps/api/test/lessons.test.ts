@@ -3,11 +3,13 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CONSENT_VERSION, consentStatement } from '@ustaad/shared';
 
-vi.mock('../src/services/cartesia.js', () => ({
+vi.mock('../src/services/fishaudio.js', async (orig) => ({
+  ...((await orig()) as Record<string, unknown>),
   cloneVoice: vi.fn(async () => 'voice_cloned_123'),
   deleteVoice: vi.fn(async () => undefined),
   ttsBytes: vi.fn(async () => Buffer.from('mp3')),
 }));
+vi.mock('../src/services/anam.js', () => ({ createAvatar: vi.fn(async () => 'anam_1'), deleteAvatar: vi.fn(async () => undefined) }));
 vi.mock('../src/services/livekit.js', async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
   return { ...real, deleteRoom: vi.fn(async () => undefined), ensureAgentDispatched: vi.fn(async () => 'agent-present') };
@@ -16,7 +18,7 @@ vi.mock('../src/services/livekit.js', async (orig) => {
 import { reloadEnv } from '../src/config/env.js';
 import { validateConsent } from '../src/lib/consent.js';
 import { Lesson, QuizAttempt, TeacherAvatar } from '../src/models/index.js';
-import { deleteVoice } from '../src/services/cartesia.js';
+import { deleteVoice } from '../src/services/fishaudio.js';
 import { sweepLessons } from '../src/services/lessons.js';
 import { setSetting, SETTING_KEYS } from '../src/services/settings.js';
 import { app, enroll, makeUser, makeWorld } from './helpers.js';
@@ -45,7 +47,7 @@ describe('live lessons', () => {
       LIVEKIT_URL: 'wss://test.livekit.cloud',
       LIVEKIT_API_KEY: 'APItest',
       LIVEKIT_API_SECRET: 'secret-secret-secret-secret-secret-123',
-      LEMONSLICE_API_KEY: 'ls_test',
+      ANAM_API_KEY: 'anam_test',
       LESSON_DAILY_MINUTES_PER_STUDENT: '20',
       LESSON_MAX_MINUTES: '10',
     });
@@ -54,7 +56,7 @@ describe('live lessons', () => {
     s = await makeUser('student', w.uni._id, { semester: 5 });
   });
   afterAll(() => {
-    for (const k of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'LEMONSLICE_API_KEY']) delete process.env[k];
+    for (const k of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'ANAM_API_KEY']) delete process.env[k];
     reloadEnv();
   });
 
@@ -71,7 +73,7 @@ describe('live lessons', () => {
   });
 
   it('creates an avatar lesson with a token that dispatches the agent with metadata', async () => {
-    await TeacherAvatar.create({ teacherId: w.teacher._id, status: 'ready', photoUrl: 'https://res.cloudinary.com/x/photo.jpg', cartesiaVoiceId: 'v1' });
+    await TeacherAvatar.create({ teacherId: w.teacher._id, status: 'ready', photoUrl: 'https://res.cloudinary.com/x/photo.jpg', voiceProvider: 'fishaudio', voiceId: 'v1', avatarProvider: 'anam', anamAvatarId: 'anam_1' });
     const res = await s.agent.post('/api/lessons').send({ offeringId: String(w.offering._id), topic: 'REST APIs', minutes: 5 });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ serverUrl: 'wss://test.livekit.cloud', mode: 'avatar', maxMinutes: 5 });
@@ -103,7 +105,7 @@ describe('live lessons', () => {
       mode: 'avatar',
       maxMinutes: 5,
       teacher: { name: 'Rana Ajmal', title: 'Sir' },
-      avatar: { status: 'ready', provider: null, voiceProvider: 'cartesia', voiceId: 'v1' },
+      avatar: { status: 'ready', provider: 'anam', voiceProvider: 'fishaudio', voiceId: 'v1' },
       course: { title: 'Web Technologies' },
       student: { semester: 5 },
     });
@@ -151,7 +153,7 @@ describe('live lessons', () => {
     expect(res.status).toBe(200);
     expect(res.body.avatar.status).toBe('withdrawn');
     expect(res.body.avatar.photoUrl).toBeUndefined();
-    expect(res.body.avatar.cartesiaVoiceId).toBeUndefined();
+    expect(res.body.avatar.voiceId).toBeUndefined();
     expect(deleteVoice).toHaveBeenCalledWith('v1');
 
     const blocked = await s.agent.post('/api/lessons').send({ offeringId: String(w.offering._id), topic: 'CSS' });

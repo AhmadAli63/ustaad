@@ -6,7 +6,6 @@ const userSchema = new Schema(
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: String,
-    googleId: { type: String, index: true, sparse: true },
     emailVerified: { type: Boolean, default: false },
     verifyCodeHash: String,
     verifyCodeExpires: Date,

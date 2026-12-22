@@ -62,7 +62,7 @@ describe('ingestion pipeline + hybrid search (fake AI, in-memory vectors)', () =
     expect(chunks.map((c) => c.sourceLabel)).toEqual(['Final 2025 · Q1', 'Final 2025 · Q2', 'Final 2025 · Q3']);
     expect(chunks[0]!.marks).toBe(8);
     expect(chunks[1]!.topics).toContain('CPU scheduling algorithms');
-    expect(chunks[0]!.embedding).toHaveLength(Number(process.env.EMBEDDING_DIMENSIONS ?? 1536));
+    expect(chunks[0]!.embedding).toHaveLength(Number(process.env.EMBEDDING_DIMENSIONS ?? 768));
     expect(chunks.every((c) => c.status === 'approved')).toBe(true);
   });
 

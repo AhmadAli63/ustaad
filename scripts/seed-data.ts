@@ -154,7 +154,7 @@ export const users = [
 ];
 export const SEED_PASSWORD = 'Password123!';
 
-/** 10 resources for Web Technologies. URLs are placeholders unless YOUTUBE_API_KEY is set (then real search). */
+/** 10 resource placeholders for Web Technologies (students add the links). */
 export const resourceTopics = [
   'HTTP and the request/response cycle',
   'REST APIs',

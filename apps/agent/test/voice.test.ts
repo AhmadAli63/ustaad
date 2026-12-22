@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/config.js', async (orig) => {
   const real = (await orig()) as { config: Record<string, unknown> };
-  return { ...real, config: { ...real.config, FISH_API_KEY: 'fish_test', ELEVENLABS_API_KEY: undefined, ELEVENLABS_DEFAULT_VOICE_ID: undefined, CARTESIA_API_KEY: undefined } };
+  return { ...real, config: { ...real.config, FISH_API_KEY: 'fish_test' } };
 });
 
 import { initializeLogger } from '@livekit/agents';

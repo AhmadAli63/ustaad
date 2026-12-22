@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/states';
 import { api } from '@/lib/api';
-import { GoogleButton } from '../google-button';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -56,7 +55,6 @@ export default function SignupPage() {
           {busy ? 'Creating…' : 'Sign up'}
         </Button>
       </form>
-      <GoogleButton />
     </>
   );
 }

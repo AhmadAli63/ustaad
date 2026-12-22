@@ -80,7 +80,7 @@ export function SearchPanel({ offering }: { offering?: { offeringId: string; cou
         <EmptyState icon={<SearchIcon className="size-6" />} title="Search your teachers’ papers and notes" body="AI search understands meaning, so “circular wait” finds deadlock questions too. Mention a teacher, “finals” or a year to filter." />
       ) : res.loading && !res.data ? <LoadingBlock label="Searching" /> : res.error ? <ApiErrorView error={res.error} retry={res.reload} /> : (
         <>
-          {!res.data?.semantic && <NotConfigured message="Semantic search is off: add an embedding API key (EMBEDDING_PROVIDER + key) to .env. Showing keyword matches only." />}
+          {!res.data?.semantic && <NotConfigured message="Semantic search is off: add GOOGLE_GENERATIVE_AI_API_KEY to .env. Showing keyword matches only." />}
           {!!Object.keys(res.data?.applied ?? {}).length && (
             <p className="text-xs text-muted">
               Understood: searching “{res.data!.query}” with {Object.entries(res.data!.applied).map(([k, v]) => `${k === 'teacherId' ? 'teacher' : k}: ${k === 'teacherId' ? 'from your query' : v}`).join(', ')}

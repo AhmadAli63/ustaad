@@ -35,7 +35,6 @@ export async function decideLessonMode(teacherId: Types.ObjectId | string): Prom
   if (avatar?.status === 'ready') {
     const video = avatarProvider();
     if (video === 'anam' && avatar.anamAvatarId) return 'avatar';
-    if (video === 'lemonslice' && avatar.photoUrl) return 'avatar';
     return 'voice_only';
   }
   if (await allowVoiceOnlyWithoutAvatar()) return 'voice_only';

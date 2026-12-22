@@ -39,7 +39,7 @@ async function extractPdf(buf: Buffer): Promise<Extracted> {
   const lowPages = pages.map((p, i) => ({ i, n: p.replace(/\s+/g, '').length })).filter((p) => p.n < MIN_CHARS_PER_PAGE);
   if (lowPages.length === 0) return { text: pages.join('\n\n'), pages: totalPages, method: 'pdf-text', warnings };
 
-  // Some pages are scanned images: let the vision model read the whole PDF (both Gemini and OpenAI accept PDFs).
+  // Some pages are scanned images: let the vision model read the whole PDF (Gemini accepts PDFs).
   if (llmAvailable()) {
     try {
       const t = await ocr(buf, 'application/pdf');

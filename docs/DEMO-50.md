@@ -1,7 +1,7 @@
 # 3-minute demo: the 50% milestone (Phases 0–2)
 
 **Before class:** `docker compose up -d mongodb && pnpm setup:indexes && pnpm seed && pnpm dev`.
-With an `OPENAI_API_KEY` (embeddings) and an LLM key in `.env`, run `pnpm seed --reingest` once so the sample
+With a `GOOGLE_GENERATIVE_AI_API_KEY` (Gemini LLM + embeddings) in `.env`, run `pnpm seed --reingest` once so the sample
 material gets embeddings and AI topics. Without keys, everything still works with keyword search (the UI says so).
 
 All sample papers are **synthetic** and labelled "Sample (synthetic)".

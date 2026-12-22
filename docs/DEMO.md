@@ -19,5 +19,5 @@ Sample papers are **synthetic** and labelled so.
 | 4:35 | n8n → Executions (show Ustaad · Study plan just ran), Admin → Workflow runs | "n8n triggers the ingestion, plan, nightly ranking and weekly report workflows; each run is logged. Without n8n, the API runs them with cron." |
 | 4:55 | — | "All four AI features, consent-first and labelled." |
 
-**Fallbacks if something breaks live:** no LemonSlice → the lesson runs voice-only with Sir's photo; LiveKit down →
+**Fallbacks if something breaks live:** no Anam → the lesson runs voice-only with Sir's photo; LiveKit down →
 show `My lessons` from a rehearsal; LLM down → search still works (keyword) and the UI explains what is missing.

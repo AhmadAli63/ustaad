@@ -17,7 +17,6 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 ## Phase 1: Auth, hierarchy, onboarding, materials
 - [x] Mongoose models (all of Section 4)
 - [x] Auth: signup + 6-digit verify + login/logout/me, JWT httpOnly cookie, bcrypt
-- [x] Optional Google OAuth
 - [x] Role guards + internal-key guard
 - [x] Hierarchy routes (universities/departments/degrees/courses/offerings)
 - [x] Admin CRUD
@@ -51,7 +50,7 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Quality gate + commit
 
 ## Phase 4: AI Teacher live lessons
-- [x] Avatar setup API (photo via sharp, voice to Cartesia clone, consent v1, test voice, withdraw)
+- [x] Avatar setup API (photo via sharp, voice to Fish Audio, consent v1, test voice, withdraw)
 - [x] Avatar setup UI (teacher + admin), MediaRecorder voice capture
 - [x] Lesson start API (quota, enrollment, avatar status, token + RoomAgentDispatch), end, list, safety job
 - [x] Internal lesson context + events + search routes
@@ -60,13 +59,13 @@ Resume rule: a new session reads this file + `USTAAD_BUILD_PLAN.md` and continue
 - [x] Tests (lesson creation, token dispatch decode, withdraw, prompt builder, metadata parsing, consent validation)
 - [x] docs/MANUAL-TESTS.md
 - [x] Quality gate + commit
-- [ ] **Unverified:** end-to-end run with real LiveKit/LemonSlice/Cartesia keys (no keys in this environment) — run docs/MANUAL-TESTS.md
+- [ ] **Unverified:** end-to-end run with real LiveKit/Anam/Fish Audio keys (no keys in this environment) — run docs/MANUAL-TESTS.md
 
 ## Phase 5: Automation, plans, resources, reports
 - [x] n8n workflow JSON (ingest, plan, nightly, weekly-report) + import verification
 - [x] node-cron fallback scheduler
 - [x] Plan allocation (deterministic, tested) + LLM content + replan sweep
-- [x] Resource discovery (YouTube) + ranking formula (tested)
+- [x] Resource ranking formula (tested)
 - [x] Weekly report (email/console + notification)
 - [x] Notifications routes/UI
 - [x] /plan page, Resources tab, WorkflowRun admin table

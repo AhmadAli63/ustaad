@@ -1,5 +1,7 @@
 # USTAAD: Full Build Plan (for Claude Code)
 
+> **Note (Dec 2026):** this is the original plan. The finished project uses only free services: Gemini, Anam, Fish Audio, LiveKit, Cloudinary and MongoDB. The paid or unused options in this plan (OpenAI, Cartesia, LemonSlice, ElevenLabs, Resend, YouTube API, Google sign-in) were not kept. See [README.md](README.md) and [docs/DECISIONS.md](docs/DECISIONS.md) for what was built.
+
 > **For the human (Ahmad):** put this file in an empty folder (or your existing project root) as `USTAAD_BUILD_PLAN.md`, fill in the accounts and keys in Section 3, then start Claude Code in that folder and paste:
 >
 > `Read USTAAD_BUILD_PLAN.md completely, then build the whole project end to end, phase by phase, following every rule in Section 0. Don't stop to ask me questions; log decisions in docs/DECISIONS.md and keep docs/PROGRESS.md updated.`

@@ -27,8 +27,7 @@ healthRouter.get('/health', async (_req, res) => {
     vectorIndex: indexes.vector,
     textIndex: indexes.text,
     services: configured(),
-    llmProvider: env.LLM_PROVIDER,
-    embeddingProvider: env.EMBEDDING_PROVIDER,
+    llmProvider: 'google',
     embeddingDimensions: env.EMBEDDING_DIMENSIONS,
   });
 });

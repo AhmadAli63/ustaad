@@ -17,7 +17,7 @@ const CONCEPTS: string[][] = [
   ['paging', 'page fault', 'frames', 'lru', 'fifo'],
   ['websocket', 'real-time', 'chat', 'socket'],
 ];
-const DIMS = Number(process.env.EMBEDDING_DIMENSIONS ?? 1536);
+const DIMS = Number(process.env.EMBEDDING_DIMENSIONS ?? 768);
 
 export function fakeVector(text: string): number[] {
   const t = text.toLowerCase();

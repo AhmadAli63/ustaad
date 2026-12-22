@@ -13,14 +13,12 @@ flowchart LR
   end
   DB[(MongoDB Atlas / atlas-local<br/>$vectorSearch + $search)]
   CL[Cloudinary<br/>photos public · docs & voice private]
-  AI[Gemini / OpenAI<br/>via Vercel AI SDK]
+  AI[Gemini<br/>via Vercel AI SDK]
   N8N[n8n<br/>webhooks + schedules]
   LK[LiveKit Cloud<br/>rooms + agent dispatch]
   AG[AI Teacher agent<br/>apps/agent]
-  LS[LemonSlice<br/>avatar video]
-  CA[Cartesia<br/>voice clone + TTS]
-  YT[YouTube Data API]
-  RS[Resend email]
+  LS[Anam<br/>avatar video]
+  CA[Fish Audio<br/>voice copy + TTS]
 
   W -- cookie JWT, fetch / SSE --> R
   W -- WebRTC audio/video + text streams --> LK
@@ -34,8 +32,6 @@ flowchart LR
   AG -- context / events / search --> I
   AG --> CA
   AG --> LS --> LK
-  P --> YT
-  P --> RS
 ```
 
 ## Request flows
@@ -58,14 +54,14 @@ sequenceDiagram
   participant A as Express API
   participant L as LiveKit Cloud
   participant G as Agent (apps/agent)
-  participant X as LemonSlice / Cartesia
+  participant X as Anam / Fish Audio
   B->>A: POST /api/lessons {offeringId, topic}
   A->>A: enrollment, daily minutes, one active lesson, avatar status → mode
   A-->>B: {serverUrl, participantToken (RoomConfiguration → RoomAgentDispatch), lessonId}
   B->>L: join room lesson_<id>
   L->>G: dispatch "ustaad-teacher" with metadata {lessonId, topic, ...}
   G->>A: GET /internal/lessons/:id/context (teacher, avatar, RAG chunks, topic frequency)
-  G->>X: AvatarSession(photoUrl) + Cartesia TTS(cloned voice)
+  G->>X: Anam AvatarSession(avatarId) + Fish Audio TTS(teacher's voice)
   X->>L: avatar publishes synced audio + video
   G->>B: text streams ustaad.board / ustaad.quiz / ustaad.status
   G->>A: POST /internal/lessons/:id/events (started, board, transcript, quiz, ended)
@@ -82,7 +78,7 @@ sequenceDiagram
 | `packages/shared` | zod schemas, enums, consent text; built to `dist/` for runtime, source used for types |
 | `apps/api` | Express 5, Mongoose 9, AI SDK 7, livekit-server-sdk; tests with Vitest + Supertest on atlas-local |
 | `apps/web` | Next.js 16 App Router, Tailwind 4, shadcn-style components, `@ai-sdk/react`, `@livekit/components-react` |
-| `apps/agent` | `@livekit/agents` 1.x with LemonSlice, Cartesia, Google/OpenAI plugins; standalone npm package + Dockerfile |
+| `apps/agent` | `@livekit/agents` 1.x with Anam, Fish Audio, Google and Silero plugins; standalone npm package + Dockerfile |
 
 ## Security & privacy
 
@@ -90,5 +86,5 @@ sequenceDiagram
   passwords, HMAC-hashed verification codes with expiry and attempt lockout.
 - Role guards (`student < teacher < moderator < admin`), university scoping on every data route, internal routes
   behind a shared key, rate limits on auth, AI and general routes, zod validation on every input.
-- Teacher avatars require a versioned consent statement; withdrawal deletes the photo, voice sample and Cartesia
+- Teacher avatars require a versioned consent statement; withdrawal deletes the photo, voice sample and Fish Audio
   voice. Every lesson carries a visible "AI-generated" badge and the agent states it is an AI version if asked.
