@@ -64,7 +64,7 @@ export default function Home() {
           <h2 className="text-2xl font-semibold text-navy">How it works</h2>
           <ol className="mt-8 grid gap-6 sm:grid-cols-4">
             {[
-              'Sign up with your university email and pick your courses and teachers.',
+              'Sign up and pick your courses and teachers.',
               'Classmates upload papers and notes; AI reads, tags and splits them; moderators approve.',
               'Search, ask the tutor, or start a live lesson with your teacher’s AI avatar.',
               'Follow your weekly plan; it rebalances itself when you miss a session.',

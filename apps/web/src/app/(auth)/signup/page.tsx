@@ -46,7 +46,7 @@ export default function SignupPage() {
         <Field label="Full name" htmlFor="name">
           <Input id="name" name="name" autoComplete="name" required minLength={2} />
         </Field>
-        <Field label="University email" htmlFor="email" hint="Use your university email, e.g. fa24-bse-012@students.example.edu.pk">
+        <Field label="Email" htmlFor="email">
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </Field>
         <Field label="Password" htmlFor="password" hint="At least 8 characters">
