@@ -1,5 +1,5 @@
 'use client';
-import { Circle, Mic, Play, RotateCcw, Square } from 'lucide-react';
+import { Circle, Mic, Play, RotateCcw, Square, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { VOICE_SCRIPT } from '@ustaad/shared';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ export function VoiceRecorder({ value, onChange }: { value: Blob | null; onChang
   const [error, setError] = useState<string | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const stopAll = useRef<() => void>(() => {});
+  const fileInput = useRef<HTMLInputElement>(null);
   const url = value ? URL.createObjectURL(value) : null;
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   useEffect(() => () => stopAll.current(), []);
@@ -98,10 +99,25 @@ export function VoiceRecorder({ value, onChange }: { value: Blob | null; onChang
           <audio controls src={url} className="h-9" aria-label="Recorded sample" />
         </div>
       )}
-      <label className="text-xs text-muted">
-        Or upload an MP3/WAV/WebM file:{' '}
-        <input type="file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/webm,audio/ogg" onChange={(e) => onChange(e.target.files?.[0] ?? null)} className="text-xs" />
-      </label>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span>Or upload a recording:</span>
+        <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
+          <Upload /> {value instanceof File ? 'Change audio file' : 'Choose audio file'}
+        </Button>
+        {value instanceof File && <span className="max-w-[14rem] truncate">{value.name}</span>}
+        <span>MP3, WAV, WebM or OGG</span>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="audio/mpeg,audio/wav,audio/x-wav,audio/webm,audio/ogg"
+          aria-label="Voice sample file"
+          className="sr-only"
+          onChange={(e) => {
+            onChange(e.target.files?.[0] ?? null);
+            e.target.value = '';
+          }}
+        />
+      </div>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
     </div>
   );

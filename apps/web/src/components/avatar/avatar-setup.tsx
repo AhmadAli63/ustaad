@@ -1,12 +1,11 @@
 'use client';
 import { AlertTriangle, ImagePlus, RotateCw, Trash2, Volume2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CONSENT_VERSION, consentStatement } from '@ustaad/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { ApiErrorView, LoadingBlock, NotConfigured } from '@/components/ui/states';
 import { useApi } from '@/hooks/use-api';
 import { api, API_URL } from '@/lib/api';
@@ -32,12 +31,11 @@ const STATUS: Record<string, { label: string; v: 'success' | 'amber' | 'muted' |
 export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf: boolean }) {
   const { data, loading, error, reload } = useApi<Resp>(endpoint);
   const [photo, setPhoto] = useState<File | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [voice, setVoice] = useState<Blob | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
-  const [pastedVoice, setPastedVoice] = useState('');
-  const [attaching, setAttaching] = useState(false);
   const [referencing, setReferencing] = useState(false);
 
   if (loading && !data) return <LoadingBlock />;
@@ -84,20 +82,6 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
       void new Audio(URL.createObjectURL(await res.blob())).play();
     } catch (e) {
       toast.error((e as Error).message);
-    }
-  }
-
-  async function attachVoice() {
-    setAttaching(true);
-    try {
-      await api(`${endpoint}/voice`, { method: 'PUT', body: { voiceId: pastedVoice.trim() } });
-      toast.success('Voice attached');
-      setPastedVoice('');
-      void reload();
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setAttaching(false);
     }
   }
 
@@ -159,20 +143,6 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           <p>Video: {a.avatarProvider ? `${PROVIDER_LABEL[a.avatarProvider]} avatar` : a.status === 'ready' ? 'photo only (voice lesson)' : '—'}</p>
           {a.consent?.given && <p className="text-xs text-muted">Consent {a.consent.onBehalf ? '(on behalf, by admin)' : '(by teacher)'} on {formatDate(a.consent.at)}</p>}
           {a.withdrawnAt && <p className="text-xs text-muted">Withdrawn on {formatDate(a.withdrawnAt)}</p>}
-          {(data.services.voice === 'fishaudio' || data.services.voice === 'elevenlabs') && a.consent?.given && a.photoUrl && (
-            <div className="flex flex-col gap-1.5 rounded-lg border border-line p-3">
-              <label htmlFor="fish-voice" className="text-xs font-medium">Use an existing voice</label>
-              <p className="text-xs text-muted">
-                {data.services.voice === 'elevenlabs'
-                  ? 'Already cloned this voice in ElevenLabs (Voices → your voice → ID)? Paste its voice ID here.'
-                  : <>Clone the voice for free at <a className="text-brand underline" href="https://fish.audio/app/" target="_blank" rel="noreferrer">fish.audio</a> using the recorded sample, then paste the voice ID from its page here.</>}
-              </p>
-              <div className="flex gap-1.5">
-                <Input id="fish-voice" placeholder={`${PROVIDER_LABEL[data.services.voice]} voice ID`} value={pastedVoice} onChange={(e) => setPastedVoice(e.target.value)} className="h-8 text-xs" />
-                <Button size="sm" disabled={attaching || pastedVoice.trim().length < 8} onClick={attachVoice}>{attaching ? '…' : 'Use'}</Button>
-              </div>
-            </div>
-          )}
           <div className="flex flex-wrap gap-2">
             {a.status === 'failed' && storedPhoto && storedVoice && (
               <Button size="sm" variant="accent" disabled={busy} onClick={() => submit(true)}><RotateCw /> {busy ? 'Retrying…' : 'Retry'}</Button>
@@ -194,7 +164,7 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
           {!data.services.video && <NotConfigured message="No video-avatar provider: add ANAM_API_KEY (free plan) or LEMONSLICE_API_KEY to .env. Lessons run voice-only with the photo." />}
           {(data.services.voice || data.services.video) && (
             <p className="text-xs text-muted">
-              Using {data.services.video ? `${PROVIDER_LABEL[data.services.video]} for the video avatar` : 'no video avatar'} and {data.services.voice ? `${PROVIDER_LABEL[data.services.voice]} for the voice copy` : 'a stock voice'}.
+              Using {data.services.video ? `${PROVIDER_LABEL[data.services.video]} for the video avatar` : 'no video avatar'} and {data.services.fishReference ? 'Fish Audio for the voice copy (free, from the sample)' : data.services.voice ? `${PROVIDER_LABEL[data.services.voice]} for the voice copy` : 'a stock voice'}.
             </p>
           )}
 
@@ -219,12 +189,21 @@ export function AvatarSetup({ endpoint, onBehalf }: { endpoint: string; onBehalf
                   <li>Plain background, shoulders up</li>
                   <li>JPG, PNG or WebP, up to 8 MB (square crops work best; at least 1152 px)</li>
                 </ul>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" onClick={() => photoInput.current?.click()}>
+                    <ImagePlus /> {photo ? 'Change photo' : 'Choose photo'}
+                  </Button>
+                  {photo && <span className="max-w-[14rem] truncate text-xs text-muted">{photo.name}</span>}
+                </div>
                 <input
+                  ref={photoInput}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   aria-label="Photo"
+                  className="sr-only"
                   onChange={(e) => {
                     const f = e.target.files?.[0] ?? null;
+                    e.target.value = '';
                     if (f && f.size > 8 * 1024 * 1024) return toast.error('Photo must be 8 MB or smaller');
                     setPhoto(f);
                   }}
