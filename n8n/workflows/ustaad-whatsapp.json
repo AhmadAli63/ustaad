@@ -65,6 +65,15 @@
                 "type": "string",
                 "operation": "equals"
               }
+            },
+            {
+              "id": "c5",
+              "leftValue": "={{ $json.body.sender?.identifier ?? $json.body.conversation?.meta?.sender?.identifier ?? '' }}",
+              "rightValue": "whatsapp.integration",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
             }
           ],
           "combinator": "and"
