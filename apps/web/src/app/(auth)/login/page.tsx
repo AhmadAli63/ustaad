@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/states';
 import { api, ApiError } from '@/lib/api';
-import { useSession } from '@/lib/session';
+import { afterLoginPath, useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
 import { GoogleButton } from '../google-button';
 
@@ -31,7 +31,7 @@ function LoginForm() {
     try {
       const { user } = await api<{ user: Me }>('/auth/login', { method: 'POST', body: { email, password: form.get('password') } });
       await refresh();
-      router.push(params.get('next') ?? (user.onboarded || user.role !== 'student' ? '/dashboard' : '/onboarding'));
+      router.push(afterLoginPath(params.get('next'), user));
     } catch (err) {
       if (err instanceof ApiError && err.status === 403 && /verify/i.test(err.message)) {
         router.push(`/verify?email=${encodeURIComponent(email)}`);
