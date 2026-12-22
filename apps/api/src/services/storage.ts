@@ -95,12 +95,18 @@ export async function getFileBuffer(publicId: string, resourceType = 'raw', fall
 /** Short-lived signed URL for a private asset; null for local files (served via the API instead). */
 export function signedUrl(publicId: string, resourceType = 'raw', ttlSeconds = 300): string | null {
   if (publicId.startsWith(LOCAL_PREFIX) || !configured().cloudinary) return null;
+  const expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;
+  // Free Cloudinary accounts refuse to deliver PDF/ZIP through CDN links ("deny or ACL failure", 401).
+  // The signed API download link is not affected, so raw files (PDFs, docs) go through it.
+  if (resourceType === 'raw') {
+    return cdn().utils.private_download_url(publicId, '', { resource_type: 'raw', type: 'authenticated', expires_at: expiresAt });
+  }
   return cdn().url(publicId, {
     resource_type: resourceType,
     type: 'authenticated',
     sign_url: true,
     secure: true,
-    expires_at: Math.floor(Date.now() / 1000) + ttlSeconds,
+    expires_at: expiresAt,
   });
 }
 
